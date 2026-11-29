@@ -141,9 +141,28 @@ jobs:
             throw 'Data removed during installation'
           }
 
-          Run-Bounded -File "$target/XepTKBTHPT.exe" `
-            -Label 'Stop inactive backend' `
-            -Arguments @('--stop', '--quiet')
+          Write-Host 'Checking TCP port 8765'
+
+          Get-NetTCPConnection -LocalPort 8765 `
+            -ErrorAction SilentlyContinue |
+            Format-Table -AutoSize
+
+          try {
+            Run-Bounded -File "$target/XepTKBTHPT.exe" `
+              -Label 'Stop inactive backend' `
+              -Arguments @('--stop', '--quiet')
+          } finally {
+            $backendLog = Join-Path $data 'backend.log'
+
+            if (Test-Path $backendLog) {
+              Get-Content $backendLog -Tail 100
+              Copy-Item $backendLog $logs -Force
+            }
+
+            Get-NetTCPConnection -LocalPort 8765 `
+              -ErrorAction SilentlyContinue |
+              Format-Table -AutoSize
+          }
 
           Run-Bounded -File "$target/unins000.exe" `
             -Label 'Uninstallation' `

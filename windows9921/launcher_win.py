@@ -48,9 +48,17 @@ def stop():
                 ('127.0.0.1', 8765), timeout=0.5
             ):
                 return False
-        except ConnectionRefusedError:
-            return True
-        except OSError:
+        except OSError as exc:
+            print(
+                f'[STOP] Socket error: {exc!r}; '
+                f'errno={exc.errno}; '
+                f'winerror={getattr(exc, "winerror", None)}',
+                flush=True
+            )
+            if isinstance(exc, ConnectionRefusedError):
+                return True
+            if getattr(exc, 'winerror', None) == 10061:
+                return True
             return False
 
     print('[STOP] Checking backend...', flush=True)
