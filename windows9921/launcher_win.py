@@ -43,22 +43,94 @@ def stop():
             message(text)
 
     def port_closed():
+        from ctypes import wintypes
+
+        class TcpRow(ctypes.Structure):
+            _fields_ = [
+                ("state", wintypes.DWORD),
+                ("local_addr", wintypes.DWORD),
+                ("local_port", wintypes.DWORD),
+                ("remote_addr", wintypes.DWORD),
+                ("remote_port", wintypes.DWORD),
+                ("pid", wintypes.DWORD),
+            ]
+
         try:
-            with socket.create_connection(
-                ('127.0.0.1', 8765), timeout=0.5
-            ):
-                return False
-        except OSError as exc:
+            get_table = ctypes.windll.iphlpapi.GetExtendedTcpTable
+
+            get_table.argtypes = [
+                ctypes.c_void_p,
+                ctypes.POINTER(wintypes.DWORD),
+                wintypes.BOOL,
+                wintypes.ULONG,
+                ctypes.c_int,
+                wintypes.ULONG,
+            ]
+            get_table.restype = wintypes.DWORD
+
+            size = wintypes.DWORD(0)
+
+            for _ in range(5):
+                buffer = ctypes.create_string_buffer(
+                    max(size.value, 4)
+                )
+
+                result = get_table(
+                    buffer,
+                    ctypes.byref(size),
+                    False,
+                    socket.AF_INET,
+                    3,
+                    0
+                )
+
+                if result == 122:
+                    continue
+
+                if result != 0:
+                    raise OSError(
+                        f'GetExtendedTcpTable error: {result}'
+                    )
+
+                count = wintypes.DWORD.from_buffer_copy(
+                    buffer, 0
+                ).value
+
+                offset = ctypes.sizeof(wintypes.DWORD)
+                row_size = ctypes.sizeof(TcpRow)
+
+                if offset + count * row_size > len(buffer):
+                    raise RuntimeError('Invalid TCP table size')
+
+                for i in range(count):
+                    row = TcpRow.from_buffer_copy(
+                        buffer, offset + i * row_size
+                    )
+
+                    port = socket.ntohs(
+                        row.local_port & 0xFFFF
+                    )
+
+                    if port == 8765 and row.state == 2:
+                        print(
+                            f'[STOP] Port 8765 listener PID: {row.pid}',
+                            flush=True
+                        )
+                        return False
+
+                print(
+                    '[STOP] No TCP listener on port 8765.',
+                    flush=True
+                )
+                return True
+
+            raise RuntimeError('TCP table changed repeatedly')
+
+        except Exception as exc:
             print(
-                f'[STOP] Socket error: {exc!r}; '
-                f'errno={exc.errno}; '
-                f'winerror={getattr(exc, "winerror", None)}',
+                f'[STOP] TCP inspection failed: {exc!r}',
                 flush=True
             )
-            if isinstance(exc, ConnectionRefusedError):
-                return True
-            if getattr(exc, 'winerror', None) == 10061:
-                return True
             return False
 
     print('[STOP] Checking backend...', flush=True)
