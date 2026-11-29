@@ -1,0 +1,8 @@
+backend/data/
+*.sqlite*
+*.db
+.venv/
+node_modules/
+dist/
+*.zip
+.env*

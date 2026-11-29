@@ -1,0 +1,10 @@
+XẾP TKB THPT 0.9.9.2 — WINDOWS x64
+Giải nén toàn bộ ZIP, giữ nguyên thư mục _internal.
+Mở XepTKBTHPT.exe; trình duyệt sẽ mở http://127.0.0.1:8765.
+Dừng bằng DungTKB.bat. Đóng trình duyệt không dừng Backend.
+Dữ liệu: %LOCALAPPDATA%\XepTKBTHPT\edu.sqlite3
+Nhật ký: %LOCALAPPDATA%\XepTKBTHPT\backend.log
+Lần đầu tạo CSDL mới. Dùng chức năng phục hồi bản sao lưu từ Mac.
+Không chép đè CSDL đang chạy. Không xóa thư mục dữ liệu khi cập nhật.
+Bộ build cần Windows x64, Python x64, Node.js LTS và Internet.
+Máy sử dụng bản EXE không cần Python hoặc Node.js.
