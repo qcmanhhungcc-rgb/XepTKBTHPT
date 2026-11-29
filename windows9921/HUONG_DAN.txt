@@ -1,0 +1,4 @@
+Xếp TKB THPT 0.9.9.2.1
+Dữ liệu: %LOCALAPPDATA%\XepTKBTHPT\edu.sqlite3
+Dừng phiên bản Portable trước khi mở bản cài đặt.
+Sao lưu và phục hồi dữ liệu trong Quản lý dữ liệu.

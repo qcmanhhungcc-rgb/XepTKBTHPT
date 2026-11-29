@@ -1,0 +1,125 @@
+"""Windows offline entry point; all persistent data is outside the bundle."""
+import os, sys, socket, threading, time, json, secrets, hmac, urllib.request, webbrowser, traceback
+from pathlib import Path
+import ctypes
+import uvicorn
+from fastapi import HTTPException, Header
+from fastapi.staticfiles import StaticFiles
+
+VERSION = '0.9.9.2.1'
+SERVICE = 'vn.xeptkb.thpt.windows'
+URL = 'http://127.0.0.1:8765'
+HOME = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'XepTKBTHPT'
+DB = HOME / 'edu.sqlite3'
+TOKEN = HOME / 'stop.token'
+
+def message(text):
+    if os.environ.get("TKB_NO_BROWSER") == "1":
+        print(text); return
+    ctypes.windll.user32.MessageBoxW(None, text, 'Xếp TKB THPT', 0x40)
+
+def open_browser():
+    if os.environ.get("TKB_NO_BROWSER") != "1": webbrowser.open(URL)
+
+def request(path, **kwargs):
+    req = urllib.request.Request(URL + path, **kwargs)
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=2) as response:
+        return json.load(response)
+
+def identity():
+    try:
+        data = request('/api/offline-identity')
+        return (data.get('version') == VERSION and data.get('service') == SERVICE
+                and os.path.normcase(data.get('db','')) == os.path.normcase(str(DB.resolve())))
+    except Exception:
+        return False
+
+def stop():
+    silent = '--quiet' in sys.argv
+    def notify(text):
+        if not silent: message(text)
+    if not identity():
+        # A different listener must not be stopped or mistaken for our own.
+        try:
+            with socket.create_connection(('127.0.0.1',8765), timeout=1): pass
+        except ConnectionRefusedError:
+            return 0
+        except OSError:
+            return 2
+        notify('Cổng 8765 đang được sử dụng. Hãy dừng phiên bản đang chạy.')
+        return 2
+    request('/api/windows-stop', data=b'', headers={'X-TKB-Token': TOKEN.read_text().strip()})
+    for _ in range(160):
+        try:
+            with socket.create_connection(('127.0.0.1',8765), timeout=1): pass
+        except ConnectionRefusedError:
+            notify('Đã dừng phần mềm.'); return 0
+        except OSError: pass
+        time.sleep(.25)
+    notify('Backend chưa dừng. Hãy chờ và thử lại.')
+    return 2
+
+def run():
+    if '--stop' in sys.argv:
+        raise SystemExit(stop())
+    if identity():
+        open_browser(); return
+    sock = socket.socket()
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    try:
+        sock.bind(('127.0.0.1',8765)); sock.listen(128)
+    except OSError:
+        sock.close()
+        for _ in range(20):
+            if identity(): open_browser(); return
+            time.sleep(.5)
+        raise RuntimeError('Cổng 8765 đang được sử dụng hoặc Backend chưa sẵn sàng. Không tự động dừng tiến trình khác.')
+    try:
+        base = Path(getattr(sys,'_MEIPASS',Path(__file__).parent))
+        folder = base / 'frontend_dist'
+        if not (folder/'index.html').is_file(): raise RuntimeError('Thiếu giao diện đã biên dịch.')
+        DB.touch(exist_ok=True)
+        os.environ['TKB_DB_PATH'] = str(DB.resolve())
+        os.environ['TKB_SERVICE_LABEL'] = SERVICE
+        import main
+        if main.app.version != VERSION: raise RuntimeError('Phiên bản Backend không khớp.')
+        token = secrets.token_urlsafe(32)
+        TOKEN.write_text(token, encoding='ascii')
+        server = uvicorn.Server(uvicorn.Config(main.app, host='127.0.0.1', log_level='info', log_config=None, timeout_graceful_shutdown=30))
+        @main.app.post('/api/windows-stop')
+        def stop_route(x_tkb_token: str = Header(default='')):
+            if not hmac.compare_digest(x_tkb_token, token): raise HTTPException(403,'Không được phép')
+            server.should_exit = True
+            return {'ok': True}
+        # Register the specific POST route before the generic catalog POST route.
+        routes = main.app.router.routes
+        stop_index = next(i for i, route in enumerate(routes)
+                          if getattr(route, 'path', None) == '/api/windows-stop')
+        generic_index = next(i for i, route in enumerate(routes)
+                             if getattr(route, 'path', None) == '/api/{t}'
+                             and 'POST' in getattr(route, 'methods', set()))
+        if stop_index > generic_index:
+            routes.insert(generic_index, routes.pop(stop_index))
+        main.app.mount('/', StaticFiles(directory=folder, html=True), name='frontend')
+        def ready():
+            for _ in range(120):
+                if server.should_exit: return
+                if identity(): open_browser(); return
+                time.sleep(.5)
+            message('Backend chưa sẵn sàng. Xem backend.log trong thư mục dữ liệu.')
+            server.should_exit = True
+        threading.Thread(target=ready, daemon=True).start()
+        server.run(sockets=[sock])
+    finally:
+        sock.close()
+        TOKEN.unlink(missing_ok=True)
+
+if __name__ == '__main__':
+    HOME.mkdir(parents=True, exist_ok=True)
+    with (HOME/'backend.log').open('a', encoding='utf-8', buffering=1) as log:
+        sys.stdout = sys.stderr = log
+        try: run()
+        except Exception as exc:
+            traceback.print_exc(file=log)
+            if '--quiet' not in sys.argv: message(str(exc) + '\nNhật ký: ' + str(HOME/'backend.log'))
+            raise SystemExit(1)
