@@ -1,5 +1,6 @@
 """Validated local SQLite backup import and exclusive restore."""
-import sqlite3, re, uuid, os
+import sqlite3, re, uuid, os, tempfile
+from pathlib import Path
 from contextlib import closing
 from datetime import datetime
 from fastapi import HTTPException, UploadFile, File
@@ -8,29 +9,73 @@ import timeframe
 
 LIMIT=200*1024*1024
 
+# Tables created lazily by existing application modules; no data is discarded.
+OPTIONAL_DDL = ['CREATE TABLE IF NOT EXISTS class_limits (project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, class_id INTEGER REFERENCES classes(id) ON DELETE CASCADE, config TEXT NOT NULL, PRIMARY KEY(project_id,class_id))', 'CREATE TABLE IF NOT EXISTS subject_limits (project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE, config TEXT NOT NULL, PRIMARY KEY(project_id,subject_id))', 'CREATE TABLE IF NOT EXISTS teacher_limits (project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, teacher_id INTEGER REFERENCES teachers(id) ON DELETE CASCADE, config TEXT NOT NULL, PRIMARY KEY(project_id,teacher_id))', 'CREATE TABLE IF NOT EXISTS rule_templates (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, config TEXT NOT NULL, UNIQUE(kind,name))', 'CREATE TABLE IF NOT EXISTS optimization_profiles (project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, config TEXT NOT NULL)', 'CREATE TABLE IF NOT EXISTS reserve_rules (project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE, config TEXT NOT NULL, PRIMARY KEY(project_id,subject_id))', 'CREATE TABLE IF NOT EXISTS solver_runs (id TEXT PRIMARY KEY, project_id INTEGER, created TEXT, result TEXT)', 'CREATE TABLE IF NOT EXISTS data93_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)', 'CREATE TABLE IF NOT EXISTS data93_log(id INTEGER PRIMARY KEY,action TEXT,name TEXT,created TEXT)']
+
+OPTIONAL_DDL.append("CREATE TABLE IF NOT EXISTS afternoon_groups(id INTEGER PRIMARY KEY, term_id INTEGER NOT NULL REFERENCES terms(id), subject_id INTEGER NOT NULL REFERENCES subjects(id), teacher_id INTEGER NOT NULL REFERENCES teachers(id), room_id INTEGER REFERENCES rooms(id), name TEXT NOT NULL, activity TEXT NOT NULL, blocks INTEGER NOT NULL CHECK(blocks>0), members TEXT NOT NULL)")
+
+def complete(c):
+    for ddl in OPTIONAL_DDL: c.execute(ddl)
+    c.commit()
+
+def canonical_sql(sql):
+    # Ignore formatting and column/constraint declaration order only for CREATE TABLE.
+    # Preserve quoted literals, collations, checks, defaults and constraint definitions.
+    tokens=re.findall(r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|`[^`]*`|\[[^\]]*\]|[\w]+|[^\s]",sql or '')
+    tokens=[t if t.startswith(("'",'"','`','[')) else t.lower() for t in tokens]
+    if tokens[:2]==['create','table'] and '(' in tokens:
+        i=tokens.index('('); depth=0; parts=[]; part=[]
+        for j in range(i+1,len(tokens)):
+            t=tokens[j]
+            if t==')' and depth==0:
+                parts.append(tuple(part)); return (tuple(tokens[:i]),tuple(sorted(parts)),tuple(tokens[j+1:]))
+            if t==',' and depth==0: parts.append(tuple(part));part=[];continue
+            if t=='(': depth+=1
+            if t==')': depth-=1
+            part.append(t)
+    return tuple(tokens)
+
 def signature(c):
-    return {r[0]:tuple(tuple(x)[1:6] for x in c.execute('PRAGMA table_info('+ '"'+r[0].replace('"','""')+'"'+')')) for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+    return {(r[0],r[1]):canonical_sql(r[2]) for r in c.execute("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
+
+def check_integrity(c):
+    if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok': raise ValueError('CSDL không toàn vẹn')
+    if c.execute('PRAGMA foreign_key_check').fetchone(): raise ValueError('CSDL có lỗi liên kết dữ liệu')
+
+def normalized(path, live, target):
+    # Work on private copies, never migrate an uploaded file or live DB during validation.
+    with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(target)) as c, closing(sqlite3.connect(Path(live).resolve().as_uri()+'?mode=ro',uri=True)) as current, closing(sqlite3.connect(':memory:')) as ref:
+        src.execute('PRAGMA trusted_schema=OFF'); check_integrity(src)
+        src.backup(c); current.backup(ref)
+        c.execute('PRAGMA trusted_schema=OFF'); ref.execute('PRAGMA trusted_schema=OFF')
+        complete(c); complete(ref)
+        a,b=signature(c),signature(ref)
+        missing=b.keys()-a.keys(); extra=a.keys()-b.keys(); changed={k for k in a.keys()&b.keys() if a[k]!=b[k]}
+        if missing or extra or changed:
+            fmt=lambda keys: ', '.join(k[1] for k in sorted(keys)) or 'không'
+            raise ValueError('Cấu trúc CSDL không tương thích. Thiếu: '+fmt(missing)+'; dư: '+fmt(extra)+'; khác định nghĩa: '+fmt(changed))
+        check_integrity(c)
+        return {t:c.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('teachers','classes','plans','assignments','projects')}
 
 def validate(path, live):
     try:
-        with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as c, closing(sqlite3.connect(live)) as current:
-            c.execute('PRAGMA trusted_schema=OFF')
-            if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok': raise ValueError('CSDL không toàn vẹn')
-            if signature(c)!=signature(current): raise ValueError('Cấu trúc CSDL không tương thích với phiên bản hiện tại')
-            def objects(db): return set(db.execute("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"))
-            if objects(c)!=objects(current): raise ValueError('Định nghĩa CSDL không tương thích')
-            if c.execute('PRAGMA foreign_key_check').fetchone(): raise ValueError('CSDL có lỗi liên kết dữ liệu')
-            return {t:c.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('teachers','classes','plans','assignments','projects')}
+        with tempfile.TemporaryDirectory() as d:
+            return normalized(path,live,Path(d)/'checked.sqlite3')
     except (sqlite3.Error,ValueError) as e: raise HTTPException(422,'Không thể sử dụng bản sao: '+str(e))
 
 def restore(m,path):
-    counts=validate(path,m.DB)
-    saved=timeframe.backup(m)
-    with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(m.DB,timeout=10)) as dst:
-        src.backup(dst)
-    return {'counts':counts,'safety_backup':os.path.basename(saved)}
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            target=Path(d)/'checked.sqlite3'
+            counts=normalized(path,m.DB,target)
+            saved=timeframe.backup(m)
+            with closing(sqlite3.connect(target)) as src, closing(sqlite3.connect(m.DB,timeout=10)) as dst:
+                src.backup(dst)
+            return {'counts':counts,'safety_backup':os.path.basename(saved)}
+    except (sqlite3.Error,ValueError) as e: raise HTTPException(422,'Không thể sử dụng bản sao: '+str(e))
 
 def install(m):
+    with m.db() as c: complete(c)
     active=0
     restoring=False
     @m.app.middleware('http')

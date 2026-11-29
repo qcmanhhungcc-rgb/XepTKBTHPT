@@ -41,6 +41,17 @@ jobs:
             if ($v.version -ne '0.9.9.2.1') { throw 'Version mismatch' }
             $null = Invoke-RestMethod http://127.0.0.1:8765/api/teachers
             $null = Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing
+            $saved = Invoke-RestMethod http://127.0.0.1:8765/api/data93/backup -Method Post -ContentType 'application/json' -Body '{"teacherOrder":"name"}'
+            $fixture = Join-Path $env:RUNNER_TEMP 'tkb-backup-test.sqlite3'
+            Invoke-WebRequest "http://127.0.0.1:8765/api/data93/download/$($saved.name)" -OutFile $fixture
+            python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('DROP TABLE solver_runs'); c.commit(); c.close()" $fixture
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture creation failed' }
+            $imported = Invoke-RestMethod http://127.0.0.1:8765/api/backup97/import -Method Post -Form @{file=(Get-Item $fixture)}
+            $body = @{name=$imported.name;confirm='PHUC HOI'} | ConvertTo-Json
+            $restored = Invoke-RestMethod http://127.0.0.1:8765/api/backup97/restore -Method Post -ContentType 'application/json' -Body $body
+            if (-not $restored.safety_backup) { throw 'Restore failed' }
+            $info = Invoke-RestMethod http://127.0.0.1:8765/api/data93/info
+            if ($info.settings.teacherOrder -ne 'name') { throw 'Settings not restored' }
             $token = Get-Content (Join-Path $env:LOCALAPPDATA 'XepTKBTHPT/stop.token') -Raw
             $null = Invoke-RestMethod http://127.0.0.1:8765/api/windows-stop -Method Post -Headers @{'X-TKB-Token'=$token.Trim()}
             if (-not $p.WaitForExit(30000)) { throw 'Backend did not stop' }
