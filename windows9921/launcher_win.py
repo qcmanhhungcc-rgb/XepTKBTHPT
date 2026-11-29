@@ -36,28 +36,70 @@ def identity():
 
 def stop():
     silent = '--quiet' in sys.argv
+
     def notify(text):
-        if not silent: message(text)
-    if not identity():
-        # A different listener must not be stopped or mistaken for our own.
+        print(text, flush=True)
+        if not silent:
+            message(text)
+
+    def port_closed():
         try:
-            with socket.create_connection(('127.0.0.1',8765), timeout=1): pass
+            with socket.create_connection(
+                ('127.0.0.1', 8765), timeout=0.5
+            ):
+                return False
         except ConnectionRefusedError:
-            return 0
+            return True
         except OSError:
-            return 2
-        notify('Cổng 8765 đang được sử dụng. Hãy dừng phiên bản đang chạy.')
+            return False
+
+    print('[STOP] Checking backend...', flush=True)
+
+    if port_closed():
+        print('[STOP] Backend is not running.', flush=True)
+        return 0
+
+    if not identity():
+        notify(
+            'Cổng 8765 đang được sử dụng bởi phiên bản '
+            'khác hoặc ứng dụng khác. Hãy dừng thủ công.'
+        )
         return 2
-    request('/api/windows-stop', data=b'', headers={'X-TKB-Token': TOKEN.read_text().strip()})
-    for _ in range(160):
-        try:
-            with socket.create_connection(('127.0.0.1',8765), timeout=1): pass
-        except ConnectionRefusedError:
-            notify('Đã dừng phần mềm.'); return 0
-        except OSError: pass
-        time.sleep(.25)
-    notify('Backend chưa dừng. Hãy chờ và thử lại.')
+
+    try:
+        token = TOKEN.read_text().strip()
+
+        if not token:
+            raise RuntimeError('Missing stop token')
+
+        print('[STOP] Sending shutdown request.', flush=True)
+
+        response = request(
+            '/api/windows-stop',
+            data=b'',
+            headers={'X-TKB-Token': token}
+        )
+
+        if not response.get('ok'):
+            raise RuntimeError('Shutdown request rejected')
+
+    except Exception as exc:
+        notify('Không thể gửi yêu cầu dừng: ' + str(exc))
+        return 2
+
+    deadline = time.monotonic() + 40
+
+    while time.monotonic() < deadline:
+        if port_closed():
+            print('[STOP] Backend stopped.', flush=True)
+            notify('Đã dừng phần mềm.')
+            return 0
+
+        time.sleep(0.25)
+
+    notify('Backend chưa dừng sau 40 giây. Hãy thử lại.')
     return 2
+
 
 def run():
     if '--stop' in sys.argv:

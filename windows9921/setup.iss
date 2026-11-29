@@ -66,5 +66,9 @@ end;
 function InitializeUninstall(): Boolean;
 begin
   Result := StopInstalled(ExpandConstant('{app}\XepTKBTHPT.exe'));
-  if not Result then MsgBox('Hãy dừng phần mềm trước khi gỡ cài đặt.', mbError, MB_OK);
+  if not Result then begin
+    Log('Cannot stop Xep TKB THPT.');
+    if not UninstallSilent then
+      MsgBox('Hãy dừng phần mềm trước khi gỡ cài đặt.', mbError, MB_OK);
+  end;
 end;

@@ -141,6 +141,10 @@ jobs:
             throw 'Data removed during installation'
           }
 
+          Run-Bounded -File "$target/XepTKBTHPT.exe" `
+            -Label 'Stop inactive backend' `
+            -Arguments @('--stop', '--quiet')
+
           Run-Bounded -File "$target/unins000.exe" `
             -Label 'Uninstallation' `
             -Arguments @(
