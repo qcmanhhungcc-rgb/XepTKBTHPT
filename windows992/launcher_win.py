@@ -76,6 +76,15 @@ def run():
             if not hmac.compare_digest(x_tkb_token, token): raise HTTPException(403,'Không được phép')
             server.should_exit = True
             return {'ok': True}
+        # Register the specific POST route before the generic catalog POST route.
+        routes = main.app.router.routes
+        stop_index = next(i for i, route in enumerate(routes)
+                          if getattr(route, 'path', None) == '/api/windows-stop')
+        generic_index = next(i for i, route in enumerate(routes)
+                             if getattr(route, 'path', None) == '/api/{t}'
+                             and 'POST' in getattr(route, 'methods', set()))
+        if stop_index > generic_index:
+            routes.insert(generic_index, routes.pop(stop_index))
         main.app.mount('/', StaticFiles(directory=folder, html=True), name='frontend')
         def ready():
             for _ in range(120):
