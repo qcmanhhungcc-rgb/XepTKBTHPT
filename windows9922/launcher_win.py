@@ -1,0 +1,128 @@
+"""Desktop shell; persistent data remains outside the installed bundle."""
+import ctypes, json, os, socket, sys, threading, time, traceback, urllib.request, secrets, hmac
+from pathlib import Path
+import msvcrt
+import uvicorn
+from fastapi import HTTPException, Header
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+VERSION = '0.9.9.2.2'
+SERVICE = 'vn.xeptkb.thpt.windows'
+HOME = Path(os.environ['LOCALAPPDATA']) / 'XepTKBTHPT'
+DB = HOME / 'edu.sqlite3'
+HEADLESS = os.environ.get('TKB_NO_BROWSER') == '1'
+STATE = HOME / 'desktop-session.json'
+STORAGE = HOME / 'desktop-settings.json'
+
+def message(text):
+    print(text, flush=True)
+    if not HEADLESS and '--quiet' not in sys.argv:
+        ctypes.windll.user32.MessageBoxW(None, text, 'Xếp TKB THPT', 0x40)
+
+def lock():
+    f = (HOME / 'desktop.lock').open('a+b')
+    if f.seek(0, 2) == 0: f.write(b'0'); f.flush()
+    f.seek(0)
+    try: msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError: f.close(); return None
+    return f
+
+def read_json(path, default):
+    try: return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError): return default
+
+def write_json(path, value):
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(value, ensure_ascii=False), encoding='utf-8')
+    os.replace(tmp, path)
+
+def request(url):
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url, timeout=2) as r:
+        return json.load(r)
+
+def reserve():
+    # Never close a socket belonging to another application.
+    for port in (8765, 0):
+        s = socket.socket()
+        try:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            s.bind(('127.0.0.1', port)); s.listen(128)
+            return s
+        except OSError: s.close()
+    raise RuntimeError('Không thể mở cổng nội bộ.')
+
+def legacy_check():
+    try: info = request('http://127.0.0.1:8765/api/offline-identity')
+    except Exception: return
+    if os.path.normcase(info.get('db','')) == os.path.normcase(str(DB.resolve())):
+        raise RuntimeError('Phiên bản cũ đang sử dụng CSDL. Hãy đóng phiên bản cũ hoặc khởi động lại Windows.')
+
+def run():
+    guard = lock()
+    if '--stop' in sys.argv:
+        if guard is None:
+            message('Hãy đóng cửa sổ Xếp TKB THPT trước khi cập nhật hoặc gỡ cài đặt.'); return 2
+        guard.close(); return 0
+    if guard is None:
+        message('Xếp TKB THPT đang mở. Hãy sử dụng cửa sổ hiện tại.'); return 0
+    sock = None; worker = None; server = None
+    try:
+        legacy_check()
+        sock = reserve(); url = 'http://127.0.0.1:' + str(sock.getsockname()[1])
+        folder = Path(getattr(sys,'_MEIPASS',Path(__file__).parent)) / 'frontend_dist'
+        index = folder / 'index.html'
+        if not index.is_file(): raise RuntimeError('Thiếu giao diện đã biên dịch.')
+        DB.touch(exist_ok=True)
+        os.environ['TKB_DB_PATH'] = str(DB.resolve()); os.environ['TKB_SERVICE_LABEL'] = SERVICE
+        import main
+        if main.app.version != VERSION: raise RuntimeError('Phiên bản Backend không khớp.')
+        token = secrets.token_urlsafe(32)
+        server = uvicorn.Server(uvicorn.Config(main.app, host='127.0.0.1', log_config=None, timeout_graceful_shutdown=60))
+        @main.app.get('/', response_class=HTMLResponse)
+        def desktop_index():
+            settings = read_json(STORAGE, {})
+            payload = json.dumps(settings, ensure_ascii=True).replace('<', '\\u003c')
+            script = '<script>try{const s='+payload+';for(const [k,v] of Object.entries(s))if(localStorage.getItem(k)===null)localStorage.setItem(k,v)}catch(e){}</script>'
+            return HTMLResponse(index.read_text(encoding='utf-8').replace('<head>', '<head>'+script,1))
+        @main.app.post('/api/windows-stop')
+        def stop_route(x_tkb_token: str = Header(default='')):
+            if not HEADLESS or not hmac.compare_digest(token,x_tkb_token): raise HTTPException(403,'Không được phép')
+            server.should_exit=True; return {'ok':True}
+        routes=main.app.router.routes
+        route=routes.pop(); routes.insert(0,route)
+        main.app.mount('/', StaticFiles(directory=folder,html=True),name='frontend')
+        worker=threading.Thread(target=server.run,kwargs={'sockets':[sock]}); worker.start()
+        deadline=time.monotonic()+45
+        while not server.started:
+            if not worker.is_alive() or time.monotonic()>deadline: raise RuntimeError('Backend chưa sẵn sàng.')
+            time.sleep(.1)
+        write_json(STATE, {'url':url,'pid':os.getpid(),'version':VERSION})
+        if HEADLESS:
+            (HOME/'stop.token').write_text(token,encoding='ascii'); worker.join(); return 0
+        import webview
+        webview.settings['ALLOW_DOWNLOADS']=True
+        window=webview.create_window('Xếp TKB THPT – '+VERSION,url,width=1360,height=850,min_size=(900,600),confirm_close=True)
+        def save_settings():
+            try:
+                data=window.evaluate_js('JSON.stringify(Object.fromEntries(Object.entries(localStorage)))')
+                values=json.loads(data) if isinstance(data,str) else data
+                if isinstance(values,dict): write_json(STORAGE,values)
+            except Exception: traceback.print_exc()
+        window.events.closing += save_settings
+        webview.start(gui='edgechromium',private_mode=False,storage_path=str(HOME/'webview-profile'))
+        return 0
+    finally:
+        if server: server.should_exit=True
+        if worker: worker.join()
+        if sock: sock.close()
+        STATE.unlink(missing_ok=True)
+        if HEADLESS: (HOME/'stop.token').unlink(missing_ok=True)
+        guard.close()
+
+if __name__=='__main__':
+    HOME.mkdir(parents=True,exist_ok=True)
+    with (HOME/'backend.log').open('a',encoding='utf-8',buffering=1) as log:
+        sys.stdout=sys.stderr=log
+        try: raise SystemExit(run())
+        except Exception as exc:
+            traceback.print_exc(); message(str(exc)+'\nNhật ký: '+str(HOME/'backend.log')); raise SystemExit(1)
