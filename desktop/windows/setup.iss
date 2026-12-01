@@ -1,4 +1,4 @@
-﻿#define AppVersion "1.0.0-alpha.1"
+﻿#define AppVersion "1.0.0-alpha.2"
 [Setup]
 AppId=XepTKBTHPTAlpha.Windows.Alpha1
 AppName=Xếp TKB THPT Alpha
@@ -10,8 +10,8 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
-OutputDir=..\..\release_alpha1
-OutputBaseFilename=XepTKBTHPTAlpha_Setup_alpha1_x64
+OutputDir=..\..\release_alpha2
+OutputBaseFilename=XepTKBTHPTAlpha_Setup_alpha2_x64
 SetupIconFile=tkb.ico
 UninstallDisplayIcon={app}\XepTKBTHPTAlpha.exe
 Compression=lzma2
@@ -38,7 +38,7 @@ vi.UninstallAppFullTitle=Gỡ cài đặt %1
 [Tasks]
 Name: desktopicon; Description: "Tạo biểu tượng trên Desktop"; GroupDescription: "Tùy chọn bổ sung:"
 [Files]
-Source: "..\..\setup_payload_alpha1\XepTKBTHPTAlpha\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\setup_payload_alpha2\XepTKBTHPTAlpha\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{group}\Xếp TKB THPT Alpha"; Filename: "{app}\XepTKBTHPTAlpha.exe"
 Name: "{group}\Gỡ cài đặt"; Filename: "{uninstallexe}"

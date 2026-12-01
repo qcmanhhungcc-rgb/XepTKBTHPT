@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.0-alpha.1';
+export const APP_VERSION = '1.0.0-alpha.2';
 export const API = (import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : '/api');
 export function errorDetail(detail: unknown): string {
  if(typeof detail==='string') return detail;

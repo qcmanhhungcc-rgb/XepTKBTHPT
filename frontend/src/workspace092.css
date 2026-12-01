@@ -44,3 +44,32 @@
 }
 
 @media screen { .ui092 .notice963-error{background:#fef2f2;color:#991b1b;border-color:#fecaca}.ui092 .notice963-warning{background:#fffbeb;color:#92400e;border-color:#fde68a}.ui092 .notice963-success{background:#f0fdf4;color:#166534;border-color:#bbf7d0}.ui092 .notice092 span{white-space:pre-wrap;overflow-wrap:anywhere} }
+
+/* Alpha 2: screen-only shared application shell. Preserve print and lesson colors. */
+@media screen {
+.ui092 { --shell-ink:#20334b; --shell-border:#d5e0ec; --shell-accent:#2563a9; }
+.ui092 > aside { background:#173654; border-right:1px solid #284967; }
+.ui092 > aside h2 { letter-spacing:-.025em; line-height:1.3; }
+.ui092 > aside > small { display:block; line-height:1.6; overflow-wrap:anywhere; }
+.ui092 > aside input { background:#f8fafc; border-color:#b6cde2; padding:8px 10px; }
+.ui092 > aside section > button:not(.group-toggle) { border-radius:6px; line-height:1.4; white-space:normal; }
+.ui092 > aside button[aria-current=page] { background:#315b83; box-shadow:inset 3px 0 #93c5fd; }
+.ui092 > aside .group-toggle { border-top:1px solid #ffffff20; border-radius:0; }
+.ui092 > main > header { background:#fff; border:1px solid var(--shell-border); border-radius:9px; padding:10px 12px; }
+.ui092 > main > h1 { color:var(--shell-ink); font-size:24px; line-height:1.3; margin:20px 0 14px; }
+.ui092 .head092 button { min-height:32px; font-weight:550; }
+.ui092 .head092 button:hover { border-color:#7fa5cb; background:#f0f6fd; }
+.ui092 .head092 button[aria-pressed=true] { background:#dbeafe; }
+.ui092 .home096,.ui092 .metric { border-radius:9px; border-color:var(--shell-border); box-shadow:0 1px 2px #20334b0a; }
+.ui092 .quick096 button { border-radius:7px; line-height:1.4; }
+.ui092 .notice092 { border:1px solid #c4d9f2; line-height:1.5; }
+.ui092 .notice963-error { border-color:#fecaca; }
+.ui092 .notice963-warning { border-color:#fde68a; }
+.ui092 .notice963-success { border-color:#bbf7d0; }
+.ui092 :is(button,a.button,input,select,textarea):focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+.ui092 > aside button:focus-visible { outline-color:#bfdbfe; }
+.ui092:has(.manual-workspace) > main > h1 { font-size:19px; margin:8px 0; }
+.ui092:has(.manual-workspace) > main > header { padding:6px 8px; }
+.ui092.compact092 > main > h1 { font-size:22px; margin:12px 0; }
+@media(max-width:850px) { .ui092 > main > header { padding:8px; } .ui092 > main > h1 { font-size:21px; } }
+}

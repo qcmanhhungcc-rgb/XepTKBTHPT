@@ -3,7 +3,7 @@ import os, sys, shutil, subprocess, tempfile, zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = (ROOT/'VERSION').read_text().strip()
-assert VERSION == '1.0.0-alpha.1'
+assert VERSION == '1.0.0-alpha.2'
 def call(args, cwd): subprocess.run(args, cwd=cwd, check=True)
 def build():
     if sys.platform != 'win32' or sys.maxsize <= 2**32: raise SystemExit('Run on 64-bit Windows with 64-bit Python.')
@@ -28,7 +28,7 @@ def build():
         call([py,'-m','PyInstaller','--noconfirm','--onedir','--windowed','--icon',str(ROOT/'desktop/windows/tkb.ico'),'--name','XepTKBTHPTAlpha','--collect-all','ortools','--collect-all','webview','--hidden-import','clr','--hidden-import','uvicorn.logging','--hidden-import','uvicorn.loops.auto','--hidden-import','uvicorn.protocols.http.auto','--hidden-import','uvicorn.protocols.websockets.auto','--hidden-import','uvicorn.lifespan.on','--add-data',str(f/'dist')+':frontend_dist','--add-data',str(b/'export82_styles.xlsx')+':.','launcher_win.py'],b)
         out=b/'dist/XepTKBTHPTAlpha'
         shutil.copy2(ROOT/'desktop/windows/HUONG_DAN.txt',out/'HUONG_DAN.txt')
-        target=ROOT/'XepTKBTHPT_alpha1_Windows_x64.zip'
+        target=ROOT/'XepTKBTHPT_alpha2_Windows_x64.zip'
         with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED) as z:
             for p in out.rglob('*'):
                 if p.is_file(): z.write(p,Path('XepTKBTHPTAlpha')/p.relative_to(out))
