@@ -1,0 +1,5 @@
+Xếp TKB THPT v0.9.9.2.3 – bản thử nghiệm Desktop
+Cần Microsoft Edge WebView2 Runtime. Không cần Python hoặc Node.js trên máy sử dụng.
+Mở XepTKBTHPT.exe; đóng cửa sổ để thoát. Chờ tác vụ hoàn tất trước khi thoát.
+CSDL: %LOCALAPPDATA%\XepTKBTHPT\edu.sqlite3. Sao lưu trước khi nâng cấp.
+Dừng phiên bản cũ trước khi cài; nếu không dừng được, khởi động lại Windows.
