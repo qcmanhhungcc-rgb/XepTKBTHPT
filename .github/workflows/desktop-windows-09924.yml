@@ -6,8 +6,6 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/tkb-playwright
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
