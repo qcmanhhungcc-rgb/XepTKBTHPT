@@ -1,1 +1,2 @@
-# XepTKBTHPT
+# Xếp TKB THPT 1.0.0-alpha.1 — bước 1
+Chạy `bash TaoAlpha.command` trên Mac. Tạo thư mục riêng TKB_v100, sao chép CSDL bằng SQLite backup, cổng 8766, log riêng. Không ghi đè bản ổn định. Nếu lỗi, giữ thư mục để chẩn đoán; không chạy lại khi thư mục đã tồn tại. Không đưa dữ liệu thật lên GitHub. VERSION là nguồn đồng bộ phiên bản qua scripts/sync_version.py. macOS Info.plist dùng số 1.0.0 hợp lệ, phiên bản nghiệp vụ là 1.0.0-alpha.1. Launcher Windows được đưa vào để chuẩn bị hợp nhất, chưa đóng gói hoặc kiểm thử. Không di chuyển module nghiệp vụ ở bước này.

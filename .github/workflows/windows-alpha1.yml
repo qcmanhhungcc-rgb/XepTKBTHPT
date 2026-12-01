@@ -1,0 +1,115 @@
+name: Build Xep TKB THPT Alpha 1 Windows
+on:
+  push:
+    branches:
+      - develop-v1
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: C:/tkb-playwright-alpha1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build portable EXE
+        run: python desktop/windows/build_windows.py
+      - name: Install browser test tools
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+      - name: Smoke test packaged backend
+        shell: pwsh
+        run: |
+          Expand-Archive XepTKBTHPT_alpha1_Windows_x64.zip -DestinationPath smoke
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'tkb-smoke'
+          $env:TKB_NO_BROWSER = '1'
+          $exe = (Resolve-Path smoke/XepTKBTHPTAlpha/XepTKBTHPTAlpha.exe).Path
+          $blocker = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,8766)
+          $blocker.Start()
+          $p = Start-Process $exe -PassThru
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 90; $i++) {
+              if ($p.HasExited) { throw 'Backend exited early' }
+              try {
+                $session = Get-Content (Join-Path $env:LOCALAPPDATA 'XepTKBTHPT-alpha1/desktop-session.json') -Raw | ConvertFrom-Json
+                $base = $session.url
+                $r = Invoke-RestMethod "$base/api/offline-identity" -TimeoutSec 2
+                if ($r.version -eq '1.0.0-alpha.1' -and $r.service -eq 'vn.xeptkb.thpt.windows.alpha1') { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) { throw 'Backend not ready' }
+            if ($base -eq 'http://127.0.0.1:8766') { throw 'Dynamic port fallback failed' }
+            $v = Invoke-RestMethod $base/api/version
+            if ($v.version -ne '1.0.0-alpha.1') { throw 'Version mismatch' }
+            $null = Invoke-RestMethod $base/api/teachers
+            $null = Invoke-WebRequest $base/ -UseBasicParsing
+            python desktop/windows/smoke_ui.py $base
+            if ($LASTEXITCODE -ne 0) { throw 'React UI smoke test failed' }
+            $saved = Invoke-RestMethod $base/api/data93/backup -Method Post -ContentType 'application/json' -Body '{"teacherOrder":"name"}'
+            $fixture = Join-Path $env:RUNNER_TEMP 'tkb-backup-test.sqlite3'
+            Invoke-WebRequest "$base/api/data93/download/$($saved.name)" -OutFile $fixture
+            python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('DROP TABLE solver_runs'); c.commit(); c.close()" $fixture
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture creation failed' }
+            $imported = Invoke-RestMethod $base/api/backup97/import -Method Post -Form @{file=(Get-Item $fixture)}
+            $body = @{name=$imported.name;confirm='PHUC HOI'} | ConvertTo-Json
+            $restored = Invoke-RestMethod $base/api/backup97/restore -Method Post -ContentType 'application/json' -Body $body
+            if (-not $restored.safety_backup) { throw 'Restore failed' }
+            $info = Invoke-RestMethod $base/api/data93/info
+            if ($info.settings.teacherOrder -ne 'name') { throw 'Settings not restored' }
+            $token = Get-Content (Join-Path $env:LOCALAPPDATA 'XepTKBTHPT-alpha1/stop.token') -Raw
+            $null = Invoke-RestMethod $base/api/windows-stop -Method Post -Headers @{'X-TKB-Token'=$token.Trim()}
+            if (-not $p.WaitForExit(30000)) { throw 'Backend did not stop' }
+          } finally {
+            $blocker.Stop()
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+            Get-Content (Join-Path $env:LOCALAPPDATA 'XepTKBTHPT-alpha1/backend.log') -ErrorAction SilentlyContinue
+          }
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' }
+          Expand-Archive XepTKBTHPT_alpha1_Windows_x64.zip -DestinationPath setup_payload_alpha1
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          & $iscc desktop/windows/setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+      - name: Test install and uninstall
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'tkb-installed'
+          $setup = (Resolve-Path release_alpha1/*.exe).Path
+          $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=$target") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Installation failed' }
+          if (-not (Test-Path "$target/XepTKBTHPTAlpha.exe")) { throw 'Missing installed EXE' }
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'tkb-install-test-data'
+          $env:TKB_NO_BROWSER = '1'
+          $data = Join-Path $env:LOCALAPPDATA 'XepTKBTHPT-alpha1'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content (Join-Path $data 'preserve-test.txt') 'keep'
+          $p = Start-Process "$target/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          for ($i=0; $i -lt 30 -and (Test-Path "$target/XepTKBTHPTAlpha.exe"); $i++) { Start-Sleep -Seconds 1 }
+          if ($p.ExitCode -ne 0 -or (Test-Path "$target/XepTKBTHPTAlpha.exe")) { throw 'Uninstall failed' }
+          if (-not (Test-Path (Join-Path $data 'preserve-test.txt'))) { throw 'Data removed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XepTKBTHPT-alpha1-Setup-x64
+          path: release_alpha1/*.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XepTKBTHPT-alpha1-Portable-x64
+          path: XepTKBTHPT_alpha1_Windows_x64.zip
+          if-no-files-found: error

@@ -1,0 +1,13 @@
+import React,{useEffect,useState} from 'react';
+const labels:Record<string,string>={teacher:'Ràng buộc mềm giáo viên',class:'Ràng buộc mềm lớp học',subject:'Ràng buộc mềm môn học',position:'Ưu tiên / hạn chế vị trí (cũ)',teacher_compact:'Dồn tiết giáo viên',teacher_compact_week:'Dồn buổi giáo viên',teacher_spread:'Rải tiết giáo viên',class_compact:'Hạn chế tiết trống lớp',class_spread:'Rải tiết lớp',subject_spread:'Rải đều môn học'};
+const names:Record<string,string>={balanced:'Cân bằng',teacher:'Ưu tiên giáo viên',student:'Ưu tiên học sinh',compact:'Ưu tiên dồn buổi',spread:'Ưu tiên rải tiết',custom:'Tùy chỉnh'};
+export default function Optimization({project,request}:any){
+ const [data,D]=useState<any>(null),[msg,M]=useState(''),[busy,B]=useState(false),[dirty,U]=useState(false);
+ const url='/optimization/'+project;
+ useEffect(()=>{let active=true;if(project)request(url).then((v:any)=>{if(active){D(v);U(false)}}).catch((e:any)=>{if(active)M(e.message)});return()=>{active=false}},[project]);
+ if(!project)return <p>Chọn phương án TKB.</p>;
+ if(!data)return <p>{msg||'Đang tải cấu hình...'}</p>;
+ function preset(p:string){D({...data,preset:p,weights:p==='custom'?data.weights:{...data.presets[p]}});U(true);M('')}
+ async function save(){B(true);M('');try{await request(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({preset:data.preset,weights:data.weights})});U(false);M('Đã lưu cấu hình. Áp dụng từ lần xếp tự động tiếp theo.')}catch(e:any){M(e.message)}finally{B(false)}}
+ return <div className="panel"><h1>Thiết lập tối ưu TKB</h1><p>Chỉ điều chỉnh các ràng buộc mềm đã bật. 0: bỏ chi phí ưu tiên; 100: giữ nguyên hệ số. Ràng buộc bắt buộc không thay đổi.</p><div className="toolbar"><select disabled={busy} value={data.preset} onChange={e=>preset(e.target.value)}>{Object.entries(names).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select><button disabled={busy} onClick={()=>preset('balanced')}>Khôi phục mặc định</button></div><table><thead><tr><th>Tiêu chí</th><th>Trọng số</th><th>Giá trị</th></tr></thead><tbody>{Object.entries(labels).map(([k,n])=><tr key={k}><td>{n}</td><td><input aria-label={n} type="range" min={0} max={100} step={1} disabled={busy} value={data.weights[k]} onChange={e=>{D({...data,preset:'custom',weights:{...data.weights,[k]:Number(e.target.value)}});U(true);M('')}}/></td><td>{data.weights[k]}</td></tr>)}</tbody></table><p>Hệ số nhóm và hệ số tiêu chí được nhân với trọng số riêng. Các tiêu chí chưa bật không được tự động kích hoạt.</p><button className="primary" disabled={busy||!dirty} onClick={save}>Lưu cấu hình</button>{dirty&&<p>Thay đổi chưa lưu.</p>}{msg&&<p role="status">{msg}</p>}</div>
+}

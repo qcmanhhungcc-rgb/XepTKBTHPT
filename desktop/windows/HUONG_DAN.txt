@@ -1,0 +1,3 @@
+Xếp TKB THPT Alpha 1.0.0-alpha.1
+Dữ liệu riêng: %LOCALAPPDATA%\XepTKBTHPT-alpha1
+Không dùng CSDL chính để thử nghiệm. Khôi phục từ bản sao nếu cần.
