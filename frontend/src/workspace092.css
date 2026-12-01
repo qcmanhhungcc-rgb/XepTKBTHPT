@@ -108,3 +108,29 @@
 @media(max-width:850px) { .ui092 .alpha2-assignment { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .ui092 .alpha2-assignment>.panel:first-child { grid-column:1/-1; } }
 @media(max-width:650px) { .ui092 .alpha2-assignment,.ui092 .ruleworkspace075 { grid-template-columns:minmax(0,1fr); } .ui092 .rulelist075 { max-height:200px; } }
 }
+
+/* Alpha 2 step 3: manual workspace, screen only. */
+@media screen {
+.ui092 .alpha2-manual-tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.ui092 .alpha2-manual-tools button { padding:6px 9px; }
+.ui092 .alpha2-manual-tools button[aria-pressed=true],.ui092 .manual-picker>button[aria-pressed=true] { background:#dbeafe; color:#17365d; border-color:#93b5dc; }
+.ui092 .alpha2-edit-count { color:#52677d; font-size:12px; }
+.ui092 .alpha2-manual-legend { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; font-size:12px; margin:8px 0; }
+.ui092 .alpha2-manual-legend span { padding:3px 6px; border-radius:4px; }
+.ui092 .alpha2-manual-legend .source { background:#fbd68a; }
+.ui092 .alpha2-manual-legend .candidate { background:#dbeafe; border:1px solid #2563eb; }
+.ui092 .alpha2-manual-legend .blocked { background:#fee2e2; border:1px solid #dc2626; }
+.ui092 .manual-grid962 td[data-source=true] { box-shadow:inset 0 0 0 2px #b45309; }
+.ui092 .manual-grid962 td[data-target=candidate] { outline:3px solid #2563eb!important; outline-offset:-3px; }
+.ui092 .manual-grid962 td[data-target=blocked] { outline:3px solid #dc2626!important; outline-offset:-3px; }
+.ui092 .manual-grid962 td[data-session="Chiều"][data-period="1"],.ui092 .manual-grid962 tr:nth-child(6)>th { border-top:2px solid #94a3b8; }
+.ui092 .alpha2-dense .lesson962 { min-height:22px; line-height:1.15; }
+.ui092 .alpha2-dense .manual-grid962 td { padding:2px!important; }
+.ui092 .alpha2-option-tabs { display:flex; flex-wrap:wrap; gap:6px; }
+.ui092 .alpha2-option-tabs button[aria-pressed=true] { box-shadow:inset 0 -3px #93c5fd; }
+.ui092 .move-table962 { border:1px solid #d5e0ec; border-radius:6px; margin:8px 0; }
+.ui092 .move-table962 table { min-width:540px; }
+.ui092 .move-table962 td { padding:7px; }
+.ui092 .alpha2-impact-scroll { overflow:auto; }
+.ui092 .alpha2-impact-scroll table { min-width:560px; }
+}
