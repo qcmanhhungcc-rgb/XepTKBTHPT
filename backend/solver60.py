@@ -64,7 +64,11 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  if selected is None:
   from constraint_catalog502 import audit_position
   problems.extend(message for level,message in audit_position(rules,set(slots)) if level=='Lỗi')
- if problems: raise HTTPException(422,'Kiểm tra trước khi xếp: '+'; '.join(problems[:20]))
+ if problems:
+  from diagnosis503 import preflight_report
+  report=preflight_report(problems)
+  if job is not None: job['diagnosis']=report
+  raise HTTPException(422,'Kiểm tra trước khi xếp: '+'; '.join(report['issues']))
  preflight_seconds=time.monotonic()-started
  from ortools.sat.python import cp_model
  from optimization import load as load_profile
@@ -232,9 +236,15 @@ def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=Fa
    raise HTTPException(409,'Dữ liệu thay đổi khi tạo bản chụp. Hãy xếp lại TKB.')
   snapshot_seconds=time.monotonic()-snapshot_started
   result=solve(snapshot,pid,seconds,ids,workers,hint_id,keep,job,session_scope)
-  if job and job['stop'].is_set(): return {'status':'CANCELLED','seconds':result.get('seconds',0),'rows':[]}
+  if job and job['stop'].is_set():
+   from diagnosis503 import explain
+   return {'status':'CANCELLED','seconds':result.get('seconds',0),'rows':[],'diagnosis':explain('CANCELLED')}
   result.setdefault('performance', {})['snapshot_seconds']=snapshot_seconds
-  if not result.get('run_id'): return result
+  if not result.get('run_id'):
+   from diagnosis503 import explain
+   diagnosis=explain(result.get('status'))
+   if diagnosis: result['diagnosis']=diagnosis
+   return result
   live.execute('BEGIN IMMEDIATE')
   if live.execute('PRAGMA data_version').fetchone()[0]!=version:
    raise HTTPException(409,'Dữ liệu đã thay đổi trong khi xếp. Hãy xếp lại TKB.')
