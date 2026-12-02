@@ -1,7 +1,7 @@
 """Validated local SQLite backup import and exclusive restore."""
 import sqlite3, re, uuid, os, tempfile
 from pathlib import Path
-from contextlib import closing
+from database import connection
 from datetime import datetime
 from fastapi import HTTPException, UploadFile, File
 from fastapi.responses import JSONResponse
@@ -44,7 +44,7 @@ def check_integrity(c):
 
 def normalized(path, live, target):
     # Work on private copies, never migrate an uploaded file or live DB during validation.
-    with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(target)) as c, closing(sqlite3.connect(Path(live).resolve().as_uri()+'?mode=ro',uri=True)) as current, closing(sqlite3.connect(':memory:')) as ref:
+    with connection(Path(path).resolve().as_uri()+'?mode=ro',uri=True) as src, connection(target) as c, connection(Path(live).resolve().as_uri()+'?mode=ro',uri=True) as current, connection(':memory:') as ref:
         src.execute('PRAGMA trusted_schema=OFF'); check_integrity(src)
         src.backup(c); current.backup(ref)
         c.execute('PRAGMA trusted_schema=OFF'); ref.execute('PRAGMA trusted_schema=OFF')
@@ -69,7 +69,7 @@ def restore(m,path):
             target=Path(d)/'checked.sqlite3'
             counts=normalized(path,m.DB,target)
             saved=timeframe.backup(m)
-            with closing(sqlite3.connect(target)) as src, closing(sqlite3.connect(m.DB,timeout=10)) as dst:
+            with connection(target) as src, connection(m.DB,timeout_ms=10000) as dst:
                 src.backup(dst)
             return {'counts':counts,'safety_backup':os.path.basename(saved)}
     except (sqlite3.Error,ValueError) as e: raise HTTPException(422,'Không thể sử dụng bản sao: '+str(e))

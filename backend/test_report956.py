@@ -4,7 +4,7 @@ from group_report956 import valid_groups,resource_key
 from report83 import build
 class Groups(unittest.TestCase):
  def test_complete_and_incomplete(self):
-  c=sqlite3.connect(':memory:');c.row_factory=sqlite3.Row;c.execute('create table slots(id,term_id,session,day,period,activity)');c.executemany('insert into slots values(?,1,\'Chiều\',2,?,\'Chính khóa\')',[(i,i) for i in (1,2,3)])
+  c=sqlite3.connect(':memory:');self.addCleanup(c.close);c.row_factory=sqlite3.Row;c.execute('create table slots(id,term_id,session,day,period,activity)');c.executemany('insert into slots values(?,1,\'Chiều\',2,?,\'Chính khóa\')',[(i,i) for i in (1,2,3)])
   for n in (2,3):
    ids=list(range(10,10+n));g=dict(id=1,blocks=1,teacher_id=5,subject_id=6,room_id=None,members=ids)
    rr=[dict(assignment_id=i,class_id=i,teacher_id=5,subject_id=6,room_id=None,slot_id=s,unit=7) for i in ids for s in (1,2,3)]

@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook, load_workbook
-from contextlib import contextmanager
+from database import transaction
 
 DB=Path(os.environ.get('TKB_DB_PATH', str(Path(__file__).parent/'data'/'edu.sqlite3'))).expanduser().resolve()
 if os.environ.get('TKB_DB_PATH') and not DB.is_file():
@@ -27,13 +27,9 @@ SCHEMA={
 SCHEMA.update({
  'plans':('Kế hoạch giảng dạy',{'code':f('Mã kế hoạch'),'name':f('Tên kế hoạch'),'term_id':f('Học kỳ','ref',True,'terms'),'class_id':f('Lớp','ref',True,'classes'),'subject_id':f('Môn','ref',True,'subjects'),'activity':f('Loại hình',options=ACTIVITIES),'periods':f('Số tiết/tuần','number'),'session':f('Buổi',options=['Sáng','Chiều','Cả hai'])}),
  'assignments':('Phân công giảng dạy',{'code':f('Mã phân công'),'name':f('Tên phân công'),'plan_id':f('Kế hoạch','ref',True,'plans'),'teacher_id':f('Giáo viên','ref',True,'teachers'),'periods':f('Số tiết/tuần','number'),'room_id':f('Phòng ưu tiên','ref',False,'rooms')})})
-@contextmanager
 def db():
- DB.parent.mkdir(exist_ok=True); c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON')
- try:
-  yield c; c.commit()
- except Exception: c.rollback(); raise
- finally: c.close()
+ DB.parent.mkdir(exist_ok=True)
+ return transaction(DB)
 SCHEMA.update({
  'combinations':('Tổ hợp môn',{'code':f('Mã tổ hợp'),'name':f('Tên tổ hợp')}),
  'combination_subjects':('Môn trong tổ hợp',{'code':f('Mã dòng'),'name':f('Tên dòng'),'combination_id':f('Tổ hợp','ref',True,'combinations'),'subject_id':f('Môn','ref',True,'subjects')}),
@@ -85,7 +81,7 @@ def init():
   c.execute("UPDATE classes SET level=CASE WHEN grade BETWEEN 6 AND 9 THEN 'THCS' WHEN grade BETWEEN 10 AND 12 THEN 'THPT' END WHERE level IS NULL")
   groups953.init(c)
 init()
-app=FastAPI(title='Xếp TKB THPT API',version='1.0.0-alpha.3')
+app=FastAPI(title='Xếp TKB THPT API',version='1.0.0-alpha.4')
 
 @app.get("/api/offline-identity")
 def offline_identity():

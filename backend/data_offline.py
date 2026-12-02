@@ -1,6 +1,6 @@
 """Run only with backend stopped. Copy/restore SQLite with verified backup."""
 import argparse, sqlite3, pathlib, datetime, os, tempfile
-from contextlib import closing
+from database import connection
 
 def copy(src,dst,replace=False):
  src=pathlib.Path(src).expanduser().resolve();dst=pathlib.Path(dst).expanduser().resolve()
@@ -10,7 +10,7 @@ def copy(src,dst,replace=False):
  dst.parent.mkdir(parents=True,exist_ok=True)
  fd,tmp=tempfile.mkstemp(dir=dst.parent);os.close(fd)
  try:
-  with closing(sqlite3.connect(src.as_uri()+'?mode=ro',uri=True)) as a, closing(sqlite3.connect(tmp)) as b:
+  with connection(src.as_uri()+'?mode=ro',uri=True) as a, connection(tmp) as b:
    a.backup(b)
    if b.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or b.execute('PRAGMA foreign_key_check').fetchone(): raise ValueError('CSDL không toàn vẹn')
    tables={r[0] for r in b.execute("SELECT name FROM sqlite_master WHERE type='table'")}

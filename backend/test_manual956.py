@@ -5,6 +5,7 @@ import manual70
 class ManualBlocks(unittest.TestCase):
  def setUp(self):
   self.c=sqlite3.connect(':memory:'); self.c.row_factory=sqlite3.Row
+  self.addCleanup(self.c.close)
   self.c.executescript('CREATE TABLE projects(id,term_id); INSERT INTO projects VALUES(1,1); CREATE TABLE slots(id,term_id,day,session,period); CREATE TABLE fixed_lessons(project_id,assignment_id,slot_id);')
   self.c.executemany('INSERT INTO slots VALUES(?,1,?,?,?)',[(d*10+p,d,'Chiều',p) for d in (2,3) for p in (1,2,3,4,5)]+[(1,2,'Sáng',1)])
   self.base={'afternoon_unit':'block3','rows':[dict(assignment_id=a,slot_id=d*10+p,class_id=1,teacher_id=a) for a,d in ((1,2),(2,3)) for p in (1,2,3)]}

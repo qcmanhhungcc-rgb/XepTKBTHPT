@@ -1,4 +1,5 @@
 import unittest
+from contextlib import closing
 import sqlite3
 import json
 import optimization as o
@@ -16,7 +17,7 @@ class Quality303Test(unittest.TestCase):
  def test_explicit(self):
   self.assertEqual(o.quality_config({'compact':{'mode':'soft','weight':5}},o.DEFAULT,'teacher')['compact']['weight'],50000)
  def test_old_profile(self):
-  with sqlite3.connect(':memory:') as c:
+  with closing(sqlite3.connect(':memory:')) as c:
    o.load(c,1)
    w=dict.fromkeys(o.KEYS,100)
    c.execute('INSERT INTO optimization_profiles VALUES (?,?)',(1,json.dumps({'preset':'balanced','weights':w})))

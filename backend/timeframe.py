@@ -1,4 +1,4 @@
-from contextlib import closing
+from database import connection
 from datetime import datetime
 import sqlite3, uuid
 from fastapi import HTTPException
@@ -18,7 +18,7 @@ class Config(BaseModel):
 def backup(m):
  path=m.DB.parent/'backups'; path.mkdir(parents=True,exist_ok=True)
  dest=path/('edu_'+datetime.now().strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:8]+'.sqlite3')
- with closing(sqlite3.connect(m.DB)) as src, closing(sqlite3.connect(dest)) as out:
+ with connection(m.DB) as src, connection(dest) as out:
   src.backup(out)
   if out.execute('PRAGMA integrity_check').fetchone()[0]!='ok': raise HTTPException(500,'Bản sao lưu không toàn vẹn')
  return str(dest)

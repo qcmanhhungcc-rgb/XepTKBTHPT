@@ -1,4 +1,5 @@
 from pathlib import Path
+from contextlib import closing
 import shutil, sqlite3, hashlib, sys, subprocess, os
 BASE=Path.home()/'Downloads/TKB_v090'
 DEST=Path.home()/'Downloads/TKB_v100'
@@ -18,7 +19,7 @@ for n in ('VERSION','README.md','.gitignore'):
 for n in ('scripts','desktop'):
  shutil.copytree(PATCH/n,DEST/n)
 (DEST/'backend/data').mkdir()
-with sqlite3.connect((BASE/'backend/data/edu.sqlite3').as_uri()+'?mode=ro',uri=True) as src, sqlite3.connect(DEST/'backend/data/edu.sqlite3') as dst:
+with closing(sqlite3.connect((BASE/'backend/data/edu.sqlite3').as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(DEST/'backend/data/edu.sqlite3')) as dst:
  src.backup(dst)
  assert dst.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
 # isolate alpha service, browser origin, logs and application identifiers
