@@ -15,12 +15,14 @@ class Config(BaseModel):
  normalize:bool=False
  changes:list[Change]=Field(default_factory=list,max_length=70)
 
-def backup(m):
+def backup(m, kind='manual'):
+ from backup403 import snapshot
+ if kind not in ('manual','auto','before_restore','before_timeframe'): raise ValueError('Loại sao lưu không hợp lệ')
  path=m.DB.parent/'backups'; path.mkdir(parents=True,exist_ok=True)
- dest=path/('edu_'+datetime.now().strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:8]+'.sqlite3')
- with connection(m.DB) as src, connection(dest) as out:
-  src.backup(out)
-  if out.execute('PRAGMA integrity_check').fetchone()[0]!='ok': raise HTTPException(500,'Bản sao lưu không toàn vẹn')
+ prefix={'manual':'edu','auto':'edu_auto','before_restore':'before_restore','before_timeframe':'before_timeframe'}[kind]
+ dest=path/(prefix+'_'+datetime.now().strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:8]+'.sqlite3')
+ try: snapshot(m.DB,dest)
+ except (OSError,sqlite3.Error,ValueError) as e: raise HTTPException(500,'Không thể sao lưu CSDL: '+str(e)) from e
  return str(dest)
 
 def install(m):
@@ -39,7 +41,7 @@ def install(m):
   if len(changes)!=len(cfg.changes) or any(s not in ('Sáng','Chiều') or a not in m.ACTIVITIES+['Linh hoạt','Không sử dụng'] for (d,s,p),a in changes.items()): raise HTTPException(422,'Ô hoặc loại hình không hợp lệ')
   with m.db() as c:
    if not c.execute('SELECT 1 FROM terms WHERE id=?',(cfg.term_id,)).fetchone(): raise HTTPException(404,'Không tìm thấy học kỳ')
-   path=backup(m)
+   path=backup(m,kind='before_timeframe')
    c.execute('BEGIN IMMEDIATE')
    rows=list(c.execute('SELECT * FROM slots WHERE term_id=?',(cfg.term_id,)))
    old={(r['day'],r['session'],r['period']):r for r in rows}

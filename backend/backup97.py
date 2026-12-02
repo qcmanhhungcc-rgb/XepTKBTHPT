@@ -69,7 +69,7 @@ def restore(m,path):
         with tempfile.TemporaryDirectory() as d:
             target=Path(d)/'checked.sqlite3'
             counts=normalized(path,m.DB,target)
-            saved=timeframe.backup(m)
+            saved=timeframe.backup(m,kind='before_restore')
             with connection(target) as src, connection(m.DB,timeout_ms=10000) as dst:
                 src.backup(dst)
             return {'counts':counts,'safety_backup':os.path.basename(saved)}

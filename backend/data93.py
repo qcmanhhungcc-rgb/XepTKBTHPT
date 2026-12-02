@@ -6,6 +6,9 @@ from pathlib import Path
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
 import timeframe
+import logging
+from backup403 import prune_auto, verify
+from database import connection
 
 KEYS={'teacherOrder','project','tkb092.compact','tkb092.wide'}
 def allowed(k): return k in KEYS or bool(re.fullmatch(r'(vnedu-map-|tkb-export84-)\d+(-default)?',k))
@@ -26,8 +29,21 @@ def install(m):
    c.execute('CREATE TABLE IF NOT EXISTS data93_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)')
    c.execute('CREATE TABLE IF NOT EXISTS data93_log(id INTEGER PRIMARY KEY,action TEXT,name TEXT,created TEXT)')
   p=m.DB.parent/'backups'; today=datetime.now().strftime('%Y%m%d')
-  if not any(p.glob('edu_'+today+'*.sqlite3')):
-   dest=timeframe.backup(m);audit('Sao lưu khi khởi động',Path(dest).name)
+  try:
+   valid=False
+   for candidate in p.glob('edu_auto_'+today+'_*.sqlite3'):
+    if candidate.is_symlink(): continue
+    try:
+     with connection(candidate.resolve().as_uri()+'?mode=ro',uri=True) as c: verify(c)
+     valid=True;break
+    except (OSError,sqlite3.Error,ValueError): continue
+   if not valid:
+    dest=timeframe.backup(m,kind='auto');audit('Sao lưu khi khởi động',Path(dest).name)
+   for name in prune_auto(p): audit('Dọn bản sao tự động',name)
+  except (OSError,sqlite3.Error,ValueError,HTTPException) as e:
+   logging.getLogger(__name__).exception('Sao lưu tự động thất bại')
+   try: audit('Sao lưu tự động thất bại',str(e))
+   except Exception: logging.getLogger(__name__).exception('Không thể ghi nhật ký sao lưu')
  @m.app.get('/api/data93/info')
  def info():
   with m.db() as c:
