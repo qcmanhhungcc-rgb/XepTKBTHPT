@@ -9,7 +9,7 @@ class Regression98(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d, patch.object(main,'DB',Path(d)/'test.sqlite3'):
    main.init()
    client=TestClient(main.app)
-   self.assertEqual(client.get('/api/version').json()['version'],'1.0.0-alpha.5.9.1')
+   self.assertEqual(client.get('/api/version').json()['version'],'1.0.0-alpha.5.10')
    with main.db() as c:
     self.assertEqual(c.execute('SELECT count(*) FROM afternoon_groups').fetchone()[0],0)
    self.assertEqual(client.post('/api/schools',json={'code':'A','name':'A'}).status_code,201)

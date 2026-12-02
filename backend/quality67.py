@@ -108,3 +108,18 @@ def install(m):
    r=c.execute('SELECT * FROM solver_runs WHERE id=?',(rid,)).fetchone()
    if not r: raise HTTPException(404,'Không tìm thấy kết quả')
    return evaluate(c,r['project_id'],json.loads(r['result']))
+
+ @m.app.post('/api/solver/compare/{pid}')
+ def compare_runs(pid:int, ids:list[str]):
+  from comparison510 import compare
+  if not 2<=len(ids)<=10 or len(set(ids))!=len(ids): raise HTTPException(400,'Chọn từ 2 đến 10 phiên bản khác nhau')
+  with m.db() as c:
+   c.execute('BEGIN')
+   if not c.execute("SELECT 1 FROM sqlite_master WHERE name='solver_runs'").fetchone(): raise HTTPException(404,'Chưa có kết quả')
+   items=[]
+   for rid in ids:
+    r=c.execute('SELECT * FROM solver_runs WHERE id=? AND project_id=?',(rid,pid)).fetchone()
+    if not r: raise HTTPException(404,'Không tìm thấy phiên bản trong phương án')
+    result=json.loads(r['result'])
+    items.append((dict(id=rid,name=result.get('name') or 'TKB '+r['created'][:19],created=r['created']),result,evaluate(c,pid,result)))
+   return compare(items)
