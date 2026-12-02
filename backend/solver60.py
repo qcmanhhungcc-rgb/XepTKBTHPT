@@ -193,6 +193,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
    if solver.Value(v):
     for i in units[u]:
      a=aa[i]; result['rows'].append(dict(assignment_id=i,slot_id=s,class_id=a['class_id'],teacher_id=a['teacher_id'],subject_id=a['subject_id'],room_id=a['room_id'],unit=u))
+  result['performance'].update(objective=solver.ObjectiveValue(),objective_bound=solver.BestObjectiveBound())
   counts=Counter(r['assignment_id'] for r in result['rows'])
   for i,a in aa.items():
    if counts[i]!=a['periods']: raise RuntimeError('Sai số tiết kết quả')

@@ -12,7 +12,7 @@ def assess(c,pid,result,slots,aa,occupied):
         if not a or not s: continue
         for k,i in [('teacher',a['teacher_id']),('class',a['class_id']),('subject',(a['class_id'],a['subject_id']))]: groups[k][i][s['day'],s['session']].add(s['period'])
     for cl,sid in occupied:
-        if sid in slots and (not partial or cl in scope):
+        if sid in slots and (not partial or cl in scope) and (result.get("session_scope") not in ("morning","afternoon") or slots[sid]["session"]=={"morning":"Sáng","afternoon":"Chiều"}[result["session_scope"]]):
             s=slots[sid]; groups['class'][cl][s['day'],s['session']].add(s['period'])
     profile=optimization.load(c,pid); weights=profile['weights']; details=[]; summaries=[]
     ends=defaultdict(int); starts={}
@@ -22,7 +22,7 @@ def assess(c,pid,result,slots,aa,occupied):
     for kind,mod in [('teacher',teacher_limits),('class',class_limits),('subject',subject_limits)]:
         configs=mod.load(c,pid)
         for ident,ss in groups[kind].items():
-            target=ident[1] if kind=='subject' else ident; cfg=configs.get(target,{})
+            target=ident[1] if kind=='subject' else ident; cfg=optimization.quality_config(configs.get(target,{}),weights,kind)
             ss={k:p for k,p in ss.items() if p}; days=Counter(); gaps=[]; runs=[]
             for (d,b),p in ss.items():
                 days[d]+=len(p); gaps.append(max(p)-min(p)+1-len(p)); run=0; prev=None
@@ -32,7 +32,7 @@ def assess(c,pid,result,slots,aa,occupied):
             def add(key,amount,context=''):
                 r=cfg.get(key)
                 if not r or amount<=0:return
-                weight=r['weight']*weights[kind]*weights.get(kind+'_'+key,100)/10000
+                weight=r['weight']/10000 if r['mode']=='soft' else r['weight']
                 details.append(dict(group=kind,id=target,class_id=ident[0] if kind=='subject' else None,rule=key,mode=r['mode'],amount=amount,weight=weight,context=context))
             def bound(key,values,lower=False):
                 if key in cfg:

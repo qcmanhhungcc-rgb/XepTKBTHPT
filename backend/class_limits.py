@@ -28,9 +28,10 @@ def install(m):
     c.execute('INSERT OR REPLACE INTO class_limits VALUES(?,?,?)',(pid,i,json.dumps(config)))
   return {'ok':True}
 def apply(model,c,pid,slots,resources,penalties,classes,partial=False,occupied=()):
- from optimization import load as load_profile, scale
+ from optimization import load as load_profile, quality_config
  weights=load_profile(c,pid)["weights"]
- configs={i:scale(cfg,weights,"class") for i,cfg in load(c,pid).items()}; groups=defaultdict(dict)
+ raw=load(c,pid)
+ configs={i:quality_config(cfg,weights,"class") for i,cfg in ((i,raw.get(i,{})) for i in classes)}; groups=defaultdict(dict)
  for sid,s in slots.items(): groups[s['day'],s['session']][s['period']]=sid
  for tid in classes:
   cfg=configs.get(tid,{})

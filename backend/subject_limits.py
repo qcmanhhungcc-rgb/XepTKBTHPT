@@ -28,9 +28,10 @@ def install(m):
     c.execute('INSERT OR REPLACE INTO subject_limits VALUES(?,?,?)',(pid,i,json.dumps(config)))
   return {'ok':True}
 def apply(model,c,pid,slots,x,units,aa,penalties):
- from optimization import load as load_profile, scale
+ from optimization import load as load_profile, quality_config
  weights=load_profile(c,pid)["weights"]
- configs={i:scale(cfg,weights,"subject") for i,cfg in load(c,pid).items()}
+ raw=load(c,pid)
+ configs={i:quality_config(cfg,weights,"subject") for i,cfg in ((i,raw.get(i,{})) for i in {a["subject_id"] for a in aa.values()})}
  groups=defaultdict(lambda:defaultdict(list))
  for (u,sid),v in x.items():
   slot=slots[sid]

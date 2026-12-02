@@ -1,15 +1,32 @@
 import json
 from fastapi import HTTPException
 KEYS=('teacher','class','subject','position','teacher_compact','teacher_compact_week','teacher_spread','class_compact','class_spread','subject_spread')
-DEFAULT={k:100 for k in KEYS}
-PRESETS={'balanced':DEFAULT,'teacher':dict(DEFAULT,teacher=100,**{'class':65,'subject':65,'teacher_compact':100}),'student':dict(DEFAULT,teacher=60,**{'class':100,'subject':100}),'compact':dict(DEFAULT,teacher_compact_week=100,teacher_spread=0,teacher_compact=90,**{'class':65,'subject':65}),'spread':dict(DEFAULT,teacher_compact_week=0,teacher_spread=100,class_spread=100,subject_spread=100,teacher_compact=50)}
-# Neutral coefficients are 100; presets only attenuate competing objectives.
-PRESETS['compact'].update(teacher=100,position=70)
-PRESETS['spread'].update(position=70)
+# Group multipliers remain neutral; six user priorities map to existing criteria.
+DEFAULT=dict.fromkeys(KEYS,100)
+DEFAULT.update(position=60,teacher_compact_week=80,teacher_spread=70,class_spread=70,subject_spread=90)
+PRESETS={'balanced':DEFAULT.copy(),
+ 'teacher':dict(DEFAULT,position=90,teacher_compact_week=100,teacher_spread=60,class_compact=90,class_spread=60,subject_spread=75),
+ 'student':dict(DEFAULT,position=50,teacher_compact=70,teacher_compact_week=40,teacher_spread=100,class_spread=100,subject_spread=100),
+ 'compact':dict(DEFAULT,teacher_compact_week=100,teacher_spread=0,teacher_compact=90,position=70),
+ 'spread':dict(DEFAULT,teacher_compact_week=0,teacher_spread=100,class_spread=100,subject_spread=100,teacher_compact=50,position=70)}
+
+def quality_config(config,weights,group):
+ # Explicit rules take precedence; implicit soft defaults never override hard rules.
+ cfg={k:dict(r) for k,r in config.items()}
+ keys={'teacher':('compact','compact_week','spread'),'class':('compact','spread'),'subject':('spread',)}[group]
+ for k in keys:
+  if weights.get(group+'_'+k,100) and weights[group]:
+   cfg.setdefault(k,{'mode':'soft','weight':1})
+ return scale(cfg,weights,group)
+
 def load(c,pid):
  c.execute('CREATE TABLE IF NOT EXISTS optimization_profiles (project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, config TEXT NOT NULL)')
  r=c.execute('SELECT config FROM optimization_profiles WHERE project_id=?',(pid,)).fetchone()
- return json.loads(r[0]) if r else {'preset':'balanced','weights':DEFAULT.copy()}
+ if not r:return {'preset':'balanced','weights':DEFAULT.copy()}
+ data=json.loads(r[0])
+ if data['preset'] in PRESETS and data['weights']!=PRESETS[data['preset']]:
+  data={**data,'preset':'custom'}
+ return data
 def scale(config,weights,group):
  return {k:{**r,'weight':r['weight']*weights[group]*weights.get(group+'_'+k,100)} if r['mode']=='soft' else r for k,r in config.items()}
 def install(m):
