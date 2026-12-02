@@ -11,7 +11,7 @@ target = domain + "/" + label
 plist = state / (label + ".plist")
 db = None
 url = "http://127.0.0.1:8766"
-version = "1.0.0-alpha.5.9"
+version = "1.0.0-alpha.5.9.1"
 def log(msg): print(time.strftime("%Y-%m-%d %H:%M:%S"), msg, flush=True)
 def ctl(*args):
     return subprocess.run(["/bin/launchctl", *args], capture_output=True, text=True)
@@ -23,7 +23,7 @@ def identity():
 def matches(info): return identity_matches(info, version, db, label)
 def alert(msg):
     log(msg)
-    subprocess.run(["/usr/bin/osascript", "-e", "on run argv", "-e", 'display alert "Xếp TKB THPT" message (item 1 of argv)', "-e", "end run", msg], check=False)
+    subprocess.run(["/usr/bin/osascript", "-e", "on run argv", "-e", 'display alert "THỜI KHÓA BIỂU hTKB" message (item 1 of argv)', "-e", "end run", msg], check=False)
 def manage():
     global db
     if len(sys.argv)>2 and sys.argv[2]=="stop":

@@ -265,7 +265,7 @@ def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=Fa
    raise HTTPException(409,'Dữ liệu thay đổi khi tạo bản chụp. Hãy xếp lại TKB.')
   snapshot_seconds=time.monotonic()-snapshot_started
   result=solve(snapshot,pid,seconds,ids,workers,hint_id,keep,job,session_scope,**({'base_run_id':base_run_id} if base_run_id is not None else {}))
-  if job and job['stop'].is_set():
+  if job and job['stop'].is_set() and not (job.get('keep_result') and result.get('run_id') and result.get('status') in ('FEASIBLE','OPTIMAL')):
    from diagnosis503 import explain
    return {'status':'CANCELLED','seconds':result.get('seconds',0),'rows':[],'diagnosis':explain('CANCELLED')}
   result.setdefault('performance', {})['snapshot_seconds']=snapshot_seconds
@@ -280,7 +280,9 @@ def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=Fa
   # Serialize cancellation against the final commit, not the search.
   from contextlib import nullcontext
   with job['publish_lock'] if job else nullcontext():
-   if job and job['stop'].is_set(): return {'status':'CANCELLED','seconds':result.get('seconds',0),'rows':[]}
+   if job and job['stop'].is_set():
+    if not (job.get('keep_result') and result.get('status') in ('FEASIBLE','OPTIMAL')): return {'status':'CANCELLED','seconds':result.get('seconds',0),'rows':[]}
+    result['performance']['ended_early']=True
    live.execute('CREATE TABLE IF NOT EXISTS solver_runs (id TEXT PRIMARY KEY, project_id INTEGER, created TEXT, result TEXT)')
    live.execute('INSERT INTO solver_runs VALUES (?,?,?,?)',(result['run_id'],pid,datetime.datetime.now().isoformat(),json.dumps(result,ensure_ascii=False)))
    live.commit()
@@ -295,7 +297,9 @@ def install(m):
    active=list(jobs.values())+list(direct_jobs.values())
   for job in active:
    with job['publish_lock']:
-    if not job.get('published'): job['stop'].set()
+    if not job.get('published'):
+     job['keep_result']=False
+     job['stop'].set()
  m.cancel_solvers=shutdown
  @m.app.post('/api/solver/jobs/{pid}')
  def start(pid:int,data:dict):
@@ -327,11 +331,14 @@ def install(m):
   if not j: raise HTTPException(404,'Không tìm thấy lượt xếp')
   return {**{k:v for k,v in j.copy().items() if k not in ('stop','started','publish_lock','published')},'elapsed':time.monotonic()-j['started'],'stopping':j['stop'].is_set()}
  @m.app.post('/api/solver/jobs/stop/{jid}')
- def stop(jid:str):
+ def stop(jid:str, keep_result:bool=False):
   j=jobs.get(jid)
   if not j: raise HTTPException(404,'Không tìm thấy lượt xếp')
   with j['publish_lock']:
    if j.get('published') or j['phase'] in ('done','error'): return {'ok':False}
+   if keep_result:
+    if j['stop'].is_set() or j['phase']!='solving' or not j.get('solutions'): raise HTTPException(409,'Chưa có lời giải khả thi hoặc lượt xếp đang dừng')
+   j['keep_result']=keep_result
    j['stop'].set()
   return {'ok':True}
 
