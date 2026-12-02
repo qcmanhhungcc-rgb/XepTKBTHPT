@@ -83,7 +83,7 @@ def init():
   c.execute("UPDATE classes SET level=CASE WHEN grade BETWEEN 6 AND 9 THEN 'THCS' WHEN grade BETWEEN 10 AND 12 THEN 'THPT' END WHERE level IS NULL")
   groups953.init(c)
 init()
-app=FastAPI(title='Xếp TKB THPT API',version='1.0.0-alpha.5.8.1')
+app=FastAPI(title='Xếp TKB THPT API',version='1.0.0-alpha.5.9')
 
 @app.get("/api/offline-identity")
 def offline_identity():

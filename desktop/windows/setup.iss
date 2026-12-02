@@ -1,4 +1,4 @@
-﻿#define AppVersion "1.0.0-alpha.5.8.1"
+﻿#define AppVersion "1.0.0-alpha.5.9"
 [Setup]
 AppId=XepTKBTHPTAlpha.Windows.Alpha1
 AppName=Xếp TKB THPT Alpha

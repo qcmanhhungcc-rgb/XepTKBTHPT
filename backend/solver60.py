@@ -3,6 +3,7 @@ from collections import Counter
 from collections import defaultdict
 from fastapi import HTTPException
 from double_periods import eligible
+from performance509 import candidate_index, candidate_positions, SearchMetrics
 
 def decision_groups(valid, slots):
  """Keep period-level accounting while sharing complete afternoon blocks."""
@@ -51,13 +52,15 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   aa={i:a for i,a in aa.items() if a['class_id'] in selected}
  from afternoon955 import effective_rows
  aa={a['id']:a for a in effective_rows(c,term,aa.values())}
+ plan_counts=Counter()
+ for a in aa.values(): plan_counts[a['plan_id']]+=a['periods']
  errors=[]; planned=set()
  for r in c.execute('SELECT p.*,cl.name cls,s.name subject,COALESCE(SUM(a.periods),0) n FROM plans p JOIN classes cl ON cl.id=p.class_id JOIN subjects s ON s.id=p.subject_id LEFT JOIN assignments a ON a.plan_id=p.id WHERE p.term_id=? GROUP BY p.id',(term,)):
   if selected is not None and r['class_id'] not in selected: continue
   if session and r['session'] not in (session,'Cả hai'): continue
   if session and r['session']=='Cả hai' and r['periods']: errors.append(f"{r['cls']} – {r['subject']}: cần xác định buổi cụ thể")
   if r['periods']>0: planned.add(r['class_id'])
-  if r['periods']>0 and sum(a['periods'] for a in aa.values() if a['plan_id']==r['id'])!=r['periods']: errors.append(f"{r['cls']} – {r['subject']} ({r['activity']}, {r['session']}): đã phân {r['n']}/{r['periods']} tiết")
+  if r['periods']>0 and plan_counts[r['id']]!=r['periods']: errors.append(f"{r['cls']} – {r['subject']} ({r['activity']}, {r['session']}): đã phân {r['n']}/{r['periods']} tiết")
  if selected is not None and selected-planned: errors.append('Lớp chưa có kế hoạch: '+', '.join(map(str,sorted(selected-planned))))
  if errors: raise HTTPException(422,'Cần điều chỉnh kế hoạch/phân công: '+'; '.join(errors))
  if not aa or not slots: raise HTTPException(422,'Chưa có phân công hoặc khung thời gian')
@@ -94,9 +97,11 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
    if r['kind'] in SOFT_POSITION: preferences[t,r['target_id'],r['slot_id']].append(r)
  def allowed(a,s):
   return (a['class_id'],s['id']) not in occupied and a['session'] in ('Cả hai',s['session']) and (not s['activity'] or s['activity']=='Linh hoạt' or s['activity']==a['activity']) and not any((t,a[k],s['id']) in blocked for t,k in [('teacher_rules','teacher_id'),('class_rules','class_id'),('subject_rules','subject_id'),('room_rules','room_id')])
+ slot_index=candidate_index(slots)
+ target_cache=[targets(ids) for ids in units]
  for u,ids in enumerate(units):
   if job and job['stop'].is_set(): return {'status':'CANCELLED','seconds':0,'rows':[]}
-  a=aa[ids[0]]; ts=targets(ids); valid=[s for s in slots if all(allowed(aa[i],slots[s]) for i in ids)]
+  a=aa[ids[0]]; ts=target_cache[u]; valid=candidate_positions(ids,aa,slots,slot_index,allowed)
   if len(valid)<unit_counts[u]: raise HTTPException(422,'Thiếu vị trí: '+a['code'])
   if a['session']=='Chiều' and a['periods']%3: raise HTTPException(422,f"{a['code']}: phân công chiều {a['periods']} tiết phải chia hết cho 3")
   groups=list(decision_groups(valid,slots))
@@ -130,7 +135,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
    candidates.append(pair); pairs[cl,subject].append(pair)
   model.Add(total<=2)
   model.Add(total<=1+sum(candidates))
- active={(t,k) for ids in units for t,k in targets(ids)}
+ active=set().union(*target_cache)
  for t,rs in rules.items():
   for r in rs:
    k=r['target_id']; kind=r['kind']
@@ -196,10 +201,12 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  build_seconds=time.monotonic()-started
  model_seconds=time.monotonic()-model_started
  if job and job['stop'].is_set(): return {'status':'CANCELLED','seconds':0,'rows':[]}
+ metrics=SearchMetrics()
  class Progress(cp_model.CpSolverSolutionCallback):
   def on_solution_callback(self):
+   metrics.record(self.WallTime(),self.ObjectiveValue(),self.BestObjectiveBound())
    if job:
-    job.update(solutions=job.get('solutions',0)+1,objective=self.ObjectiveValue(),bound=self.BestObjectiveBound())
+    job.update(**metrics.report(),objective=metrics.objective,bound=metrics.bound)
     if job['stop'].is_set(): self.StopSearch()
  done=threading.Event()
  def watch():
@@ -212,6 +219,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  finally: done.set()
  search_seconds=time.monotonic()-search_started
  result={'afternoon_unit':'block3','session_scope':session_scope,'status':solver.StatusName(status),'seconds':solver.WallTime(),'rows':[], 'warnings':errors, 'optimization_profile':profile,'performance':{'build_seconds':build_seconds,'preflight_seconds':preflight_seconds,'model_seconds':model_seconds,'search_elapsed_seconds':search_seconds,'workers':workers,'variables':len({v.Index() for v in x.values()}),'candidate_positions':len(x),'model_variables':len(model.Proto().variables),'model_constraints':len(model.Proto().constraints),'hints':hint_count,'keep':keep,'stopped':bool(job and job['stop'].is_set())}, 'class_ids':sorted(selected) if selected is not None else None}
+ result['performance'].update(metrics.report())
  result_started=time.monotonic()
  if status in (cp_model.OPTIMAL,cp_model.FEASIBLE):
   for (u,s),v in x.items():
