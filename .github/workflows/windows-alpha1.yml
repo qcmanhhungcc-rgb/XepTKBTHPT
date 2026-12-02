@@ -55,14 +55,14 @@ jobs:
                 $session = Get-Content (Join-Path $env:LOCALAPPDATA 'XepTKBTHPT-alpha1/desktop-session.json') -Raw | ConvertFrom-Json
                 $base = $session.url
                 $r = Invoke-RestMethod "$base/api/offline-identity" -TimeoutSec 2
-                if ($r.version -eq '1.0.0-alpha.5.7.1' -and $r.service -eq 'vn.xeptkb.thpt.windows.alpha1') { $ready = $true; break }
+                if ($r.version -eq '1.0.0-alpha.5.8' -and $r.service -eq 'vn.xeptkb.thpt.windows.alpha1') { $ready = $true; break }
               } catch {}
               Start-Sleep -Seconds 1
             }
             if (-not $ready) { throw 'Backend not ready' }
             if ($base -eq 'http://127.0.0.1:8766') { throw 'Dynamic port fallback failed' }
             $v = Invoke-RestMethod $base/api/version
-            if ($v.version -ne '1.0.0-alpha.5.7.1') { throw 'Version mismatch' }
+            if ($v.version -ne '1.0.0-alpha.5.8') { throw 'Version mismatch' }
             $null = Invoke-RestMethod $base/api/teachers
             $null = Invoke-WebRequest $base/ -UseBasicParsing
             python desktop/windows/smoke_ui.py $base

@@ -3,6 +3,7 @@ from collections import defaultdict
 from fastapi import HTTPException
 from quality67 import evaluate
 from move_quality import compare, snapshot
+from swap508 import impact, rank, new_issues
 
 def key(r): return (r['assignment_id'],r['slot_id'])
 
@@ -69,16 +70,24 @@ def apply(c,pid,base,ops):
    if not isinstance(steps,list) or not 1<=len(steps)<=6: raise HTTPException(422,'Chuỗi đổi tiết không hợp lệ')
    changes={}
    for step in steps:
+    if not isinstance(step,dict) or any(type(step.get(k))!=int for k in ('assignment_id','slot_id','target_slot_id')): raise HTTPException(422,'Bước đổi tiết không hợp lệ')
     aa,ss,tt=step['assignment_id'],step['slot_id'],step['target_slot_id']
     rr=next((r for r in rows if key(r)==(aa,ss)),None)
     if rr is None or type(tt)!=int or ss==tt: raise HTTPException(422,'Vị trí không hợp lệ')
-    for r in rows:
+    members=[r for r in rows if group(r)==group(rr)]
+    if result.get('afternoon_unit')=='block3' and slots[ss]['session']=='Chiều':
+     ids={r['assignment_id'] for r in rows if r.get('unit',r['assignment_id'])==rr.get('unit',aa)}
+     if any({slots[r['slot_id']]['period'] for r in members if r['assignment_id']==i}!={1,2,3} for i in ids): raise HTTPException(422,'Cụm chiều không đầy đủ; cần xếp lại')
+    for r in members:
      if group(r)==group(rr):
       if key(r) in fixed|locks or key(r) in changes: raise HTTPException(422,'Tiết khóa hoặc trùng thao tác')
       changes[key(r)]=destination(r['slot_id'],tt)
+   if (a,s) not in changes: raise HTTPException(422,'Chuỗi không chứa tiết nguồn')
    for r in rows:
     if key(r) in changes: r['slot_id']=changes[key(r)]
    validate(c,pid,result,baseline)
+   added=new_issues(baseline,evaluate(c,pid,result)['issues'])
+   if added: raise HTTPException(422,'\n'.join(added[:30]))
    continue
   if kind!='move'  or type(t)!=int or s==t: raise HTTPException(422,'Vị trí đích không hợp lệ')
   axis=op.get('axis','class_id')
@@ -192,10 +201,10 @@ def install(m):
       continue
      changes=[dict(before,target_slot_id=after['slot_id']) for before,after in zip(rows,candidate['rows']) if before['slot_id']!=after['slot_id']]
      q=evaluate(c,pid,candidate)
-     options.append(dict(op=op,changes=changes,**compare(before_quality,q,before)))
+     options.append(dict(op=op,changes=changes,impact=impact(changes,op['steps']),**compare(before_quality,q,before)))
      if len(options)>=12:
       truncated=True; break
-    options.sort(key=lambda x:(x['after']['hard'],x['after']['cost'],x['after']['class_gaps'],x['after']['gaps'],len(x['op']['steps'])))
+    options.sort(key=rank)
     options=options[:5]
     return dict(options=options,errors=errors,before=before,tested=tested,limited=bool(queue) or truncated)
    result=apply(c,pid,base,ops); result['status']='MANUAL'; result['parent_run_id']=rid
