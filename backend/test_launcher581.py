@@ -22,7 +22,7 @@ class LauncherConfigTests(unittest.TestCase):
             with self.assertRaises(RuntimeError): database_path(root)
             self.assertFalse((root/'missing.db').exists())
     def test_identity(self):
-        info = {'version':'v','db':'/db','service':'label'}
+        info = {'version':'v','db':str(Path('/db')),'service':'label'}
         self.assertTrue(matches(info,'v',Path('/db'),'label'))
         self.assertFalse(matches(info,'v',Path('/db'),'other'))
         self.assertFalse(matches(info,'old',Path('/db'),'label'))
