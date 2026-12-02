@@ -1,0 +1,3 @@
+# Alpha.5 Step 6 — Subject quality
+
+Adds `subject_quality` to the existing quality API. Reports per-class/subject occupancy, daily load, morning pairs, missing/unexpected pairs, invalid morning sessions and afternoon block counts. Morning pairs require exactly two consecutive periods of the same assignment and Chính khóa activity. Afternoon block3 is counted separately. Targets are based on current enabled rules and scoped assignments, not historical snapshots. Advanced penalties are scoped to class and subject. Existing validation, solver objective, database and UI are unchanged. Metrics are descriptive, not evidence of improved optimization. Duplicate identical entries are deduplicated for metrics; existing validation remains authoritative.
