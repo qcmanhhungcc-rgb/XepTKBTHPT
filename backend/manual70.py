@@ -27,7 +27,7 @@ def geometry(c,pid,result):
  lookup={(r['day'],r['session'],r['period']):i for i,r in slots.items()}
  def anchor(s):
   r=slots[s]
-  return lookup[r['day'],'Chiều',1] if result.get('afternoon_unit')=='block3' and r['session']=='Chiều' else s
+  return lookup.get((r['day'],'Chiều',1),s) if result.get('afternoon_unit')=='block3' and r['session']=='Chiều' else s
  def group(r): return (r.get('unit',r['assignment_id']),anchor(r['slot_id']))
  def destination(s,t):
   if s not in slots or t not in slots: raise HTTPException(422,'Vị trí không hợp lệ')
@@ -98,6 +98,20 @@ def apply(c,pid,base,ops):
  result['manual_locks']=[list(x) for x in sorted(locks)]
  return result
 
+def first_conflict(moves, res, occupancy):
+ # Only moved units can introduce a new resource collision.
+ moved_at=defaultdict(list)
+ for u,v in moves.items():
+  for resource in res[u]: moved_at[v,resource].append(u)
+ for u,v in moves.items():
+  for resource in sorted(res[u]):
+   for w in occupancy.get((v,resource),()):
+    if w!=u and w not in moves: return u,w
+   for w in moved_at[v,resource]:
+    if w!=u: return u,w
+ return None
+
+
 def install(m):
  @m.app.post('/api/manual/{rid}')
  def edit(rid:str,data:dict):
@@ -141,25 +155,35 @@ def install(m):
     locked={u for u,rs in groups.items() if any(key(r) in fixed for r in rs)}
     def resources(rs): return {(k,r[k]) for r in rs for k in ('class_id','teacher_id','room_id') if r.get(k) is not None}
     res={u:resources(rs) for u,rs in groups.items()}
+    occupancy=defaultdict(list)
+    for u,rs in res.items():
+     for resource in rs: occupancy[u[1],resource].append(u)
     from collections import deque
     import time
-    start=unit(source); queue=deque([{start:t}]); seen=set(); deadline=time.monotonic()+5; tested=0
+    start=unit(source); queue=deque(); seen=set(); deadline=time.monotonic()+5; tested=0; truncated=False
+    def enqueue(moves):
+     nonlocal truncated
+     signature=frozenset(moves.items())
+     if signature in seen: return
+     if len(seen)>=1500 or time.monotonic()>=deadline:
+      truncated=True; return
+     seen.add(signature); queue.append(moves)
+    def eligible(u,v):
+     if u in locked or v==u[1]: return False
+     try:
+      return all(slotmap[destination(r['slot_id'],v)]['activity']!='Không sử dụng' for r in groups[u])
+     except HTTPException: return False
+    if eligible(start,t): enqueue({start:t})
+    else: errors.append('Tiết đã khóa hoặc vị trí đích không khả dụng')
     while queue and time.monotonic()<deadline and tested<1500:
-     moves=queue.popleft(); signature=frozenset(moves.items())
-     if signature in seen: continue
-     seen.add(signature); tested+=1
-     if any(u in locked for u in moves): continue
-     conflict=None
-     for u,v in moves.items():
-      for w in groups:
-       if w!=u and moves.get(w,w[1])==v and res[u]&res[w]:
-        conflict=(u,w); break
-      if conflict: break
+     moves=queue.popleft(); tested+=1
+     conflict=first_conflict(moves,res,occupancy)
      if conflict:
       u,w=conflict
-      if w in moves or w in locked or len(moves)>=6: continue
+      if w in moves or w in locked: continue
+      if len(moves)>=6: truncated=True; continue
       for v in dict.fromkeys([u[1],anchor(s)]+slots):
-       if v!=w[1]: queue.append({**moves,w:v})
+       if eligible(w,v): enqueue({**moves,w:v})
       continue
      op=dict(kind='cycle',assignment_id=a,slot_id=s,steps=[step(groups[u][0],v) for u,v in moves.items()])
      try: candidate=apply(c,pid,current,[op])
@@ -169,10 +193,11 @@ def install(m):
      changes=[dict(before,target_slot_id=after['slot_id']) for before,after in zip(rows,candidate['rows']) if before['slot_id']!=after['slot_id']]
      q=evaluate(c,pid,candidate)
      options.append(dict(op=op,changes=changes,**compare(before_quality,q,before)))
-     if len(options)>=12: break
+     if len(options)>=12:
+      truncated=True; break
     options.sort(key=lambda x:(x['after']['hard'],x['after']['cost'],x['after']['class_gaps'],x['after']['gaps'],len(x['op']['steps'])))
     options=options[:5]
-    return dict(options=options,errors=errors,before=before,tested=tested,limited=bool(queue))
+    return dict(options=options,errors=errors,before=before,tested=tested,limited=bool(queue) or truncated)
    result=apply(c,pid,base,ops); result['status']='MANUAL'; result['parent_run_id']=rid
    if save:
     result['run_id']=uuid.uuid4().hex
