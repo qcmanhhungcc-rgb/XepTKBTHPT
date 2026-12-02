@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 [[ $(uname -s) == Darwin ]] || { echo 'Chỉ dành cho macOS'; exit 1; }
-[[ -x "$ROOT/backend/.venv/bin/python" && -f "$ROOT/frontend/dist/index.html" ]] || { echo 'Thiếu Python hoặc frontend/dist. Hãy chạy npm run build trước.'; exit 1; }
+[[ ( -x "$ROOT/backend/.venv/bin/python" || -x "$ROOT/.venv/bin/python" ) && -f "$ROOT/frontend/dist/index.html" ]] || { echo 'Thiếu Python hoặc frontend/dist. Hãy chạy npm run build trước.'; exit 1; }
 APP="$ROOT/Xếp TKB THPT Alpha.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 printf '%s' "$ROOT" > "$APP/Contents/Resources/project-path"

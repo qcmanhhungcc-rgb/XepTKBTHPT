@@ -29,6 +29,7 @@ def run():
     if not db.is_file():
         raise RuntimeError('Không tìm thấy CSDL hiện tại: ' + str(db))
     from lifecycle408 import database_owner
+    from diagnostics409 import configure_events, log
     with database_owner(db), socket.socket() as sock:
         if sys.platform != 'win32':
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -37,7 +38,15 @@ def run():
             sock.listen(128)
         except OSError as exc:
             raise RuntimeError('Cổng 8766 đang được sử dụng. Hãy dừng phiên chạy cũ trước.') from exc
-        serve(sock, base, frozen)
+        configure_events(db.parent)
+        log.info("backend_start")
+        try:
+            serve(sock, base, frozen)
+        except BaseException:
+            log.error("backend_interrupted")
+            raise
+        else:
+            log.info("backend_stop")
 
 def serve(sock, base, frozen):
     import main

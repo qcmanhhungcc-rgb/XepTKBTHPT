@@ -45,7 +45,7 @@ def manage():
             sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
             try: sock.bind(("127.0.0.1",8766))
             except OSError: raise RuntimeError("Cổng 8766 đang bận. Dừng phiên cũ đúng cách rồi thử lại.")
-        py=str(root/"backend/.venv/bin/python")
+        py=sys.executable
         arm=subprocess.run(["/usr/sbin/sysctl","-n","hw.optional.arm64"],capture_output=True,text=True).stdout.strip()=="1"
         cmd=(["/usr/bin/arch","-arm64"] if arm else [])+[py,"-u",str(root/"backend/launcher99.py")]
         spec={"Label":label,"ProgramArguments":cmd,"WorkingDirectory":str(root/"backend"),"RunAtLoad":True,"KeepAlive":False,"StandardOutPath":str(state/"backend.log"),"StandardErrorPath":str(state/"backend.log"),"EnvironmentVariables":{"TKB_DB_PATH":str(db),"TKB_NO_BROWSER":"1","TKB_SERVICE_LABEL":label,"PATH":"/usr/bin:/bin:/usr/sbin:/sbin"}}

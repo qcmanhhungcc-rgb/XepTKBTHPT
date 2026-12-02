@@ -65,7 +65,11 @@ def run():
         guard.close(); return 0
     if guard is None:
         message('Xếp TKB THPT Alpha đang mở. Hãy sử dụng cửa sổ hiện tại.'); return 0
-    sock = None; worker = None; server = None
+    from contextlib import ExitStack
+    from lifecycle408 import database_owner
+    from diagnostics409 import configure_events, log
+    owner = ExitStack()
+    sock = None; worker = None; server = None; main = None
     try:
         legacy_check()
         sock = reserve(); url = 'http://127.0.0.1:' + str(sock.getsockname()[1])
@@ -74,10 +78,19 @@ def run():
         if not index.is_file(): raise RuntimeError('Thiếu giao diện đã biên dịch.')
         DB.touch(exist_ok=True)
         os.environ['TKB_DB_PATH'] = str(DB.resolve()); os.environ['TKB_SERVICE_LABEL'] = SERVICE
+        owner.enter_context(database_owner(DB))
+        configure_events(HOME)
+        log.info("backend_start")
         import main
         if main.app.version != VERSION: raise RuntimeError('Phiên bản Backend không khớp.')
         token = secrets.token_urlsafe(32)
-        server = uvicorn.Server(uvicorn.Config(main.app, host='127.0.0.1', log_config=None, timeout_graceful_shutdown=60))
+        class LocalServer(uvicorn.Server):
+            async def shutdown(self, sockets=None):
+                import asyncio
+                await asyncio.to_thread(main.cancel_solvers)
+                await super().shutdown(sockets=sockets)
+                await asyncio.to_thread(main.activity_gate.wait_idle)
+        server = LocalServer(uvicorn.Config(main.app, host='127.0.0.1', log_config=None, timeout_graceful_shutdown=60))
         @main.app.get('/', response_class=HTMLResponse)
         def desktop_index():
             settings = read_json(STORAGE, {})
@@ -116,11 +129,15 @@ def run():
         webview.start(gui='edgechromium',private_mode=False,storage_path=str(HOME/'webview-profile'))
         return 0
     finally:
+        if main: main.cancel_solvers()
         if server: server.should_exit=True
         if worker: worker.join()
         if sock: sock.close()
         STATE.unlink(missing_ok=True)
         if HEADLESS: (HOME/'stop.token').unlink(missing_ok=True)
+        if main: main.activity_gate.wait_idle()
+        owner.__exit__(*sys.exc_info())
+        log.info("backend_stop")
         guard.close()
 
 if __name__=='__main__':

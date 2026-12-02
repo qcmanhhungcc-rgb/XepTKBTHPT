@@ -498,3 +498,6 @@ merge952.install(sys.modules[__name__])
 
 import groups953
 groups953.install(sys.modules[__name__])
+
+import diagnostics409
+diagnostics409.install(sys.modules[__name__])

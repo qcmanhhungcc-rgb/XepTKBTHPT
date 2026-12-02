@@ -6,8 +6,11 @@ mkdir -p "$STATE"
 LOG="$STATE/startup.log"
 alert(){ /usr/bin/osascript -e 'display alert "Xếp TKB THPT" message "Không thể khởi động. Xem nhật ký trong Library/Application Support/XepTKBTHPT-alpha1/startup.log."' >/dev/null 2>&1; }
 cd "$ROOT/backend" || { alert; exit 1; }
+PY="$ROOT/backend/.venv/bin/python"
+[[ -x "$PY" ]] || PY="$ROOT/.venv/bin/python"
+[[ -x "$PY" ]] || { alert; exit 1; }
 ARCH=$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null || echo 0)
 if [[ "$ARCH" == 1 ]]; then
-    exec /usr/bin/arch -arm64 "$ROOT/backend/.venv/bin/python" "$ROOT/macos991/controller.py" "$ROOT" ${TKB_ACTION:-} >> "$LOG" 2>&1
+    exec /usr/bin/arch -arm64 "$PY" "$ROOT/macos991/controller.py" "$ROOT" ${TKB_ACTION:-} >> "$LOG" 2>&1
 fi
-exec "$ROOT/backend/.venv/bin/python" "$ROOT/macos991/controller.py" "$ROOT" ${TKB_ACTION:-} >> "$LOG" 2>&1
+exec "$PY" "$ROOT/macos991/controller.py" "$ROOT" ${TKB_ACTION:-} >> "$LOG" 2>&1
