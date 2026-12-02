@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook, load_workbook
 from database import transaction
+from migrations import check_version
 
 DB=Path(os.environ.get('TKB_DB_PATH', str(Path(__file__).parent/'data'/'edu.sqlite3'))).expanduser().resolve()
 if os.environ.get('TKB_DB_PATH') and not DB.is_file():
@@ -50,6 +51,7 @@ double_periods.register(sys.modules[__name__])
 def init():
  import groups953
  with db() as c:
+  check_version(c)
   new_activities=not c.execute("SELECT 1 FROM sqlite_master WHERE name='activities'").fetchone()
   new_modes=not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operation_modes'").fetchone()
   for table,(_,fields) in SCHEMA.items():

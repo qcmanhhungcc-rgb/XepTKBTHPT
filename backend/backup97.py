@@ -2,6 +2,7 @@
 import sqlite3, re, uuid, os, tempfile
 from pathlib import Path
 from database import connection
+from migrations import check_version
 from datetime import datetime
 from fastapi import HTTPException, UploadFile, File
 from fastapi.responses import JSONResponse
@@ -45,7 +46,7 @@ def check_integrity(c):
 def normalized(path, live, target):
     # Work on private copies, never migrate an uploaded file or live DB during validation.
     with connection(Path(path).resolve().as_uri()+'?mode=ro',uri=True) as src, connection(target) as c, connection(Path(live).resolve().as_uri()+'?mode=ro',uri=True) as current, connection(':memory:') as ref:
-        src.execute('PRAGMA trusted_schema=OFF'); check_integrity(src)
+        src.execute('PRAGMA trusted_schema=OFF'); check_version(src); check_integrity(src)
         src.backup(c); current.backup(ref)
         c.execute('PRAGMA trusted_schema=OFF'); ref.execute('PRAGMA trusted_schema=OFF')
         complete(c); complete(ref)
