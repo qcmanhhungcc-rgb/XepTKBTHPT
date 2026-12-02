@@ -3,6 +3,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 [[ $(uname -s) == Darwin ]] || { echo 'Chỉ dành cho macOS'; exit 1; }
 [[ ( -x "$ROOT/backend/.venv/bin/python" || -x "$ROOT/.venv/bin/python" ) && -f "$ROOT/frontend/dist/index.html" ]] || { echo 'Thiếu Python hoặc frontend/dist. Hãy chạy npm run build trước.'; exit 1; }
+CONFIG="$ROOT/macos991/database-path.local"
+if [[ $# -gt 1 ]]; then echo 'Chỉ cung cấp một đường dẫn CSDL'; exit 1; fi
+if [[ $# -eq 1 ]]; then
+    [[ "$1" = /* && -f "$1" ]] || { echo 'CSDL phải tồn tại và có đường dẫn tuyệt đối'; exit 1; }
+    (umask 077; printf '%s\n' "$1" > "$CONFIG.tmp"; mv "$CONFIG.tmp" "$CONFIG")
+fi
+[[ -f "$CONFIG" ]] || { echo 'Hãy chạy lại với đường dẫn CSDL hiện tại làm tham số.'; exit 1; }
+DB=$(cat "$CONFIG")
+[[ "$DB" = /* && -f "$DB" ]] || { echo 'Không tìm thấy CSDL đã cấu hình'; exit 1; }
 APP="$ROOT/Xếp TKB THPT Alpha.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 printf '%s' "$ROOT" > "$APP/Contents/Resources/project-path"

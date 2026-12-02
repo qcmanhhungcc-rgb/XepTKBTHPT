@@ -31,3 +31,6 @@ backend/data/
 backups/
 .DS_Store
 *.log
+
+/macos991/database-path.local
+/macos991/database-path.local.tmp
