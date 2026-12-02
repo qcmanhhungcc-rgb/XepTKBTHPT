@@ -36,26 +36,13 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  from afternoon955 import expanded
  aa={i:expanded(a) for i,a in aa.items() if a['periods']>0}
  if any(a['session']=='Cả hai' for a in aa.values()): raise HTTPException(422,'Cần xác định buổi cụ thể trước khi xếp cụm chiều')
- from ortools.sat.python import cp_model
  rules={t:list(c.execute('SELECT * FROM '+t+' WHERE project_id=?',(pid,))) for t in ('teacher_rules','class_rules','subject_rules','room_rules')}
  occupied={(r['class_id'],r['slot_id']) for r in c.execute('SELECT * FROM class_activities WHERE project_id=?',(pid,))}
- gs=specs(c,term,session_scope,selected)
- units,unit_counts,partial=split(aa,gs); used=set()
- for g in c.execute('SELECT * FROM groups WHERE term_id=?',(term,)):
-  members=[r[0] for r in c.execute('SELECT class_id FROM group_members WHERE group_id=?',(g['id'],))]; ids=[]
-  if any(i in partial and a['class_id'] in members and a['subject_id']==g['subject_id'] for i,a in aa.items()): raise HTTPException(422,'Nhóm ghép cũ trùng nhóm chiều: '+g['name'])
-  if not any(a['class_id'] in members and a['subject_id']==g['subject_id'] and i not in partial for i,a in aa.items()): continue
-  if selected is not None and not selected.intersection(members): continue
-  if selected is not None and not set(members)<=selected: raise HTTPException(422,'Cần chọn đủ lớp trong nhóm ghép: '+g['name'])
-  for cl in members:
-   matches=[i for i,a in aa.items() if a['class_id']==cl and a['subject_id']==g['subject_id'] and i not in partial]
-   if len(matches)!=1: raise HTTPException(422,'Ghép lớp chưa rõ phân công: '+g['name'])
-   ids+=matches
-  if len(ids)<2 or used.intersection(ids) or len({tuple(aa[i][k] for k in ('teacher_id','periods','activity','room_id')) for i in ids})!=1: raise HTTPException(422,'Ghép lớp không đồng nhất: '+g['name'])
-  used.update(ids); units.append(ids); unit_counts.append(aa[ids[0]]['periods'])
- for i in aa:
-  if i not in used and aa[i]['periods']>partial[i]:
-   units.append([i]); unit_counts.append(aa[i]['periods']-partial[i])
+ from preflight301 import build_units, check_units
+ units,unit_counts=build_units(c,term,aa,session_scope,selected)
+ problems=check_units(c,pid,aa,units,unit_counts,slots,rules,occupied,selected,session)
+ if problems: raise HTTPException(422,'Kiểm tra trước khi xếp: '+'; '.join(problems[:20]))
+ from ortools.sat.python import cp_model
  from optimization import load as load_profile
  profile=load_profile(c,pid)
  model=cp_model.CpModel(); x={}; resources=defaultdict(list); penalties=[]; pairs=defaultdict(list); buckets=defaultdict(list)

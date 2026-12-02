@@ -66,6 +66,14 @@ def install(m):
      except HTTPException as e: issue('Lỗi',r['name']+': '+e.detail)
    import readiness_extra
    readiness_extra.check(c,project,slots,plans,rules,occupied,issue)
+   from preflight301 import build_units, check_units
+   from afternoon955 import effective_rows, expanded
+   aa={a['id']:expanded(a) for a in effective_rows(c,term,c.execute('SELECT a.*,p.class_id,p.subject_id,p.session,p.activity FROM assignments a JOIN plans p ON p.id=a.plan_id WHERE p.term_id=?',(term,))) if a['periods']>0}
+   if any(a['session']=='Cả hai' for a in aa.values()): issue('Lỗi','Cần xác định buổi cụ thể trước khi xếp')
+   try:
+    units,counts=build_units(c,term,aa)
+    for msg in check_units(c,project_id,aa,units,counts,{s['id']:s for s in slots if s['activity']!='Không sử dụng'},rules,occupied): issue('Lỗi',msg)
+   except HTTPException as e: issue('Lỗi',str(e.detail))
    import double_periods
    double_periods.check(c,project,slots,plans,rules,occupied,issue)
    if c.execute('SELECT 1 FROM groups WHERE term_id=?',(term,)).fetchone(): issue('Cảnh báo','Có nhóm ghép lớp; chưa tích hợp phân công và kiểm tra lịch nhóm.')
