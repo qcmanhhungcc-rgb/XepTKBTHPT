@@ -1,4 +1,4 @@
-﻿#define AppVersion "1.0.0-alpha.5.10"
+﻿#define AppVersion "1.0.0-alpha.5-final"
 [Setup]
 AppId=XepTKBTHPTAlpha.Windows.Alpha1
 AppName=THỜI KHÓA BIỂU hTKB

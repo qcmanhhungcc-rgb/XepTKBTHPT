@@ -3,7 +3,7 @@ import os, sys, shutil, subprocess, tempfile, zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = (ROOT/'VERSION').read_text().strip()
-assert VERSION == '1.0.0-alpha.5.10'
+assert VERSION == '1.0.0-alpha.5-final'
 def call(args, cwd): subprocess.run(args, cwd=cwd, check=True)
 def build():
     if sys.platform != 'win32' or sys.maxsize <= 2**32: raise SystemExit('Run on 64-bit Windows with 64-bit Python.')
