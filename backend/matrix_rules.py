@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from uuid import uuid4
 TABLES={'teachers':'teacher_rules','classes':'class_rules','subjects':'subject_rules','rooms':'room_rules'}
-KINDS={'blocked':'Cấm tiết','avoid':'Hạn chế tiết','prefer':'Ưu tiên tiết','must_teach':'Bắt buộc dạy'}
+from constraint_catalog502 import MATRIX_KINDS as KINDS
 def install(m):
  @m.app.put('/api/rule-matrix/{project_id}/{target}/{target_id}')
  def save(project_id:int,target:str,target_id:int,data:dict):

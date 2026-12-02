@@ -61,6 +61,9 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  from preflight301 import build_units, check_units
  units,unit_counts=build_units(c,term,aa,session_scope,selected)
  problems=check_units(c,pid,aa,units,unit_counts,slots,rules,occupied,selected,session)
+ if selected is None:
+  from constraint_catalog502 import audit_position
+  problems.extend(message for level,message in audit_position(rules,set(slots)) if level=='Lỗi')
  if problems: raise HTTPException(422,'Kiểm tra trước khi xếp: '+'; '.join(problems[:20]))
  preflight_seconds=time.monotonic()-started
  from ortools.sat.python import cp_model
@@ -72,10 +75,11 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  def targets(ids):
   return {(t,aa[i][k]) for i in ids for t,k in [('teacher_rules','teacher_id'),('class_rules','class_id'),('subject_rules','subject_id'),('room_rules','room_id')] if aa[i][k] is not None}
  blocked={(t,r['target_id'],r['slot_id']) for t,rs in rules.items() for r in rs if r['kind']=='Cấm tiết'}
+ from constraint_catalog502 import SOFT_POSITION
  preferences=defaultdict(list)
  for t,rs in rules.items():
   for r in rs:
-   if r['kind'] in ('Ưu tiên tiết','Hạn chế tiết'): preferences[t,r['target_id'],r['slot_id']].append(r)
+   if r['kind'] in SOFT_POSITION: preferences[t,r['target_id'],r['slot_id']].append(r)
  def allowed(a,s):
   return (a['class_id'],s['id']) not in occupied and a['session'] in ('Cả hai',s['session']) and (not s['activity'] or s['activity']=='Linh hoạt' or s['activity']==a['activity']) and not any((t,a[k],s['id']) in blocked for t,k in [('teacher_rules','teacher_id'),('class_rules','class_id'),('subject_rules','subject_id'),('room_rules','room_id')])
  for u,ids in enumerate(units):

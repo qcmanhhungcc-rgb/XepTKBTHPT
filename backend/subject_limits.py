@@ -16,10 +16,8 @@ def install(m):
  def save(pid:int,data:dict):
   ids=data.get('subject_ids'); config=data.get('config')
   if not isinstance(ids,list) or not ids or any(type(i)!=int for i in ids) or not isinstance(config,dict): raise HTTPException(422,'Dữ liệu không hợp lệ')
-  for k,r in config.items():
-   if k not in LIMITS and k not in SOFT or not isinstance(r,dict): raise HTTPException(422,'Ràng buộc không hợp lệ')
-   if r.get('mode') not in ('hard','soft') or k in SOFT and r['mode']!='soft' or type(r.get('weight'))!=int or not 1<=r['weight']<=100: raise HTTPException(422,'Chế độ hoặc trọng số không hợp lệ')
-   if k in LIMITS and (type(r.get('value'))!=int or not (0 if k.startswith('max_gap') else 1)<=r['value']<=LIMITS[k]): raise HTTPException(422,'Giới hạn không hợp lệ: '+k)
+  from constraint_catalog502 import validate_limits
+  validate_limits(config,LIMITS,SOFT)
   with m.db() as c:
    init(c)
    if not c.execute('SELECT 1 FROM projects WHERE id=?',(pid,)).fetchone(): raise HTTPException(404,'Không tìm thấy phương án')

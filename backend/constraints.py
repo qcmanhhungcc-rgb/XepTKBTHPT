@@ -1,9 +1,10 @@
 from fastapi import HTTPException
+from constraint_catalog502 import POSITION_MODES, LIMIT_KINDS, SOFT_POSITION, audit_position
 
 def register_schema(m):
  f=m.f
  for table, title, target, label in [('teacher_rules','Ràng buộc giáo viên','teachers','Giáo viên'),('class_rules','Ràng buộc lớp học','classes','Lớp'),('room_rules','Ràng buộc phòng học','rooms','Phòng'),('subject_rules','Ràng buộc môn học','subjects','Môn')]:
-  m.SCHEMA[table]=(title,{'code':f('Mã ràng buộc'),'name':f('Tên ràng buộc'),'project_id':f('Phương án','ref',True,'projects'),'target_id':f(label,'ref',True,target),'slot_id':f('Vị trí','ref',False,'slots'),'kind':f('Kiểu ràng buộc',options=['Cấm tiết','Hạn chế tiết','Ưu tiên tiết','Tối đa tiết mỗi ngày','Tối đa tiết mỗi buổi']),'limit_value':f('Giới hạn số tiết','number',False),'weight':f('Mức ưu tiên','number',False)})
+  m.SCHEMA[table]=(title,{'code':f('Mã ràng buộc'),'name':f('Tên ràng buộc'),'project_id':f('Phương án','ref',True,'projects'),'target_id':f(label,'ref',True,target),'slot_id':f('Vị trí','ref',False,'slots'),'kind':f('Kiểu ràng buộc',options=[k for k in POSITION_MODES if k!='Bắt buộc dạy']+list(LIMIT_KINDS)),'limit_value':f('Giới hạn số tiết','number',False),'weight':f('Mức ưu tiên','number',False)})
  m.SCHEMA['teacher_rules'][1]['kind']['options'].append('Bắt buộc dạy')
  m.SCHEMA['fixed_lessons']=('Tiết cố định',{'code':f('Mã tiết cố định'),'name':f('Tên tiết cố định'),'project_id':f('Phương án','ref',True,'projects'),'assignment_id':f('Phân công','ref',True,'assignments'),'slot_id':f('Vị trí','ref',True,'slots')})
 
@@ -25,12 +26,12 @@ def validate(c,t,d,id=None):
   if n>=actual(a): raise HTTPException(422,'Số tiết cố định vượt phân công')
  else:
   if d['kind']=='Bắt buộc dạy' and t!='teacher_rules': raise HTTPException(422,'Chỉ áp dụng giáo viên')
-  is_slot=d['kind'] in ('Cấm tiết','Hạn chế tiết','Ưu tiên tiết','Bắt buộc dạy')
+  is_slot=d['kind'] in POSITION_MODES
   if is_slot!=bool(d['slot_id']): raise HTTPException(422,'Chỉ chọn vị trí đối với cấm hoặc hạn chế tiết')
   if not is_slot and (d['limit_value'] is None or not 1<=d['limit_value']<=40): raise HTTPException(422,'Giới hạn phải từ 1 đến 40 tiết')
   if is_slot and d['limit_value'] is not None: raise HTTPException(422,'Không nhập giới hạn cho ràng buộc theo vị trí')
-  if d['kind'] in ('Hạn chế tiết','Ưu tiên tiết') and not 1<=(d['weight'] or 0)<=100: raise HTTPException(422,'Mức ưu tiên phải từ 1 đến 100')
-  if d['kind'] not in ('Hạn chế tiết','Ưu tiên tiết') and d['weight'] is not None: raise HTTPException(422,'Chỉ nhập mức ưu tiên cho hạn chế tiết')
+  if d['kind'] in SOFT_POSITION and not 1<=(d['weight'] or 0)<=100: raise HTTPException(422,'Mức ưu tiên phải từ 1 đến 100')
+  if d['kind'] not in SOFT_POSITION and d['weight'] is not None: raise HTTPException(422,'Chỉ nhập mức ưu tiên cho hạn chế tiết')
 
 def install(m):
  @m.app.get('/api/readiness/{project_id}')
@@ -44,6 +45,7 @@ def install(m):
    if not slots: issue('Lỗi','Chưa có khung thời gian')
    if not any(p['periods']>0 for p in plans): issue('Lỗi','Chưa có kế hoạch giảng dạy')
    rules={t:list(c.execute('SELECT * FROM '+t+' WHERE project_id=?',(project_id,))) for t in ('teacher_rules','class_rules','room_rules','subject_rules')}
+   for level,message in audit_position(rules): issue(level,message)
    occupied={(r['class_id'],r['slot_id']) for r in c.execute('SELECT * FROM class_activities WHERE project_id=?',(project_id,))}
    fixed=list(c.execute('SELECT * FROM fixed_lessons WHERE project_id=?',(project_id,)))
    for p in plans:
