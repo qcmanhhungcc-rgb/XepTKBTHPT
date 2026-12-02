@@ -62,9 +62,11 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  units,unit_counts=build_units(c,term,aa,session_scope,selected)
  problems=check_units(c,pid,aa,units,unit_counts,slots,rules,occupied,selected,session)
  if problems: raise HTTPException(422,'Kiểm tra trước khi xếp: '+'; '.join(problems[:20]))
+ preflight_seconds=time.monotonic()-started
  from ortools.sat.python import cp_model
  from optimization import load as load_profile
  profile=load_profile(c,pid)
+ model_started=time.monotonic()
  model=cp_model.CpModel(); x={}; resources=defaultdict(list); penalties=[]; pairs=defaultdict(list); buckets=defaultdict(list)
  double={(r["subject_id"]):r["pairs"] for r in c.execute("SELECT * FROM double_period_rules WHERE project_id=? AND enabled=1",(pid,))}
  def targets(ids):
@@ -173,6 +175,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  if validation: raise HTTPException(422,"Mô hình không hợp lệ: "+validation)
  solver=cp_model.CpSolver(); solver.parameters.max_time_in_seconds=seconds; solver.parameters.num_search_workers=workers
  build_seconds=time.monotonic()-started
+ model_seconds=time.monotonic()-model_started
  if job and job['stop'].is_set(): return {'status':'CANCELLED','seconds':0,'rows':[]}
  class Progress(cp_model.CpSolverSolutionCallback):
   def on_solution_callback(self):
@@ -185,9 +188,12 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
    if job['stop'].is_set(): solver.StopSearch()
  if job:
   job['phase']='solving'; threading.Thread(target=watch,daemon=True).start()
+ search_started=time.monotonic()
  try: status=solver.Solve(model,Progress())
  finally: done.set()
- result={'afternoon_unit':'block3','session_scope':session_scope,'status':solver.StatusName(status),'seconds':solver.WallTime(),'rows':[], 'warnings':errors, 'optimization_profile':profile,'performance':{'build_seconds':build_seconds,'workers':workers,'variables':len({v.Index() for v in x.values()}),'candidate_positions':len(x),'model_variables':len(model.Proto().variables),'model_constraints':len(model.Proto().constraints),'hints':hint_count,'keep':keep,'stopped':bool(job and job['stop'].is_set())}, 'class_ids':sorted(selected) if selected is not None else None}
+ search_seconds=time.monotonic()-search_started
+ result={'afternoon_unit':'block3','session_scope':session_scope,'status':solver.StatusName(status),'seconds':solver.WallTime(),'rows':[], 'warnings':errors, 'optimization_profile':profile,'performance':{'build_seconds':build_seconds,'preflight_seconds':preflight_seconds,'model_seconds':model_seconds,'search_elapsed_seconds':search_seconds,'workers':workers,'variables':len({v.Index() for v in x.values()}),'candidate_positions':len(x),'model_variables':len(model.Proto().variables),'model_constraints':len(model.Proto().constraints),'hints':hint_count,'keep':keep,'stopped':bool(job and job['stop'].is_set())}, 'class_ids':sorted(selected) if selected is not None else None}
+ result_started=time.monotonic()
  if status in (cp_model.OPTIMAL,cp_model.FEASIBLE):
   for (u,s),v in x.items():
    if solver.Value(v):
@@ -202,6 +208,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   result["reserve"]=reserve946.assess(c,pid,result,slots)
   failures=reserve946.issues(result["reserve"])
   if failures: raise HTTPException(422,"; ".join(failures[:20]))
+  result['performance']['result_validation_seconds']=time.monotonic()-result_started
   result['run_id']=uuid.uuid4().hex
   c.execute('CREATE TABLE IF NOT EXISTS solver_runs (id TEXT PRIMARY KEY, project_id INTEGER, created TEXT, result TEXT)')
   c.execute('INSERT INTO solver_runs VALUES (?,?,?,?)',(result['run_id'],pid,datetime.datetime.now().isoformat(),json.dumps(result,ensure_ascii=False)))
@@ -211,6 +218,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
 def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=False, job=None, session_scope='both'):
  """Solve on a private copy; publish only if the live database is unchanged."""
  from contextlib import closing
+ snapshot_started=time.monotonic()
  with m.db() as live, closing(sqlite3.connect(':memory:')) as snapshot:
   snapshot.row_factory=sqlite3.Row
   snapshot.execute('PRAGMA foreign_keys=ON')
@@ -218,8 +226,10 @@ def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=Fa
   live.backup(snapshot)
   if live.execute('PRAGMA data_version').fetchone()[0]!=version:
    raise HTTPException(409,'Dữ liệu thay đổi khi tạo bản chụp. Hãy xếp lại TKB.')
+  snapshot_seconds=time.monotonic()-snapshot_started
   result=solve(snapshot,pid,seconds,ids,workers,hint_id,keep,job,session_scope)
   if job and job['stop'].is_set(): return {'status':'CANCELLED','seconds':result.get('seconds',0),'rows':[]}
+  result.setdefault('performance', {})['snapshot_seconds']=snapshot_seconds
   if not result.get('run_id'): return result
   live.execute('BEGIN IMMEDIATE')
   if live.execute('PRAGMA data_version').fetchone()[0]!=version:
