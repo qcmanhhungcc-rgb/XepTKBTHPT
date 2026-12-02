@@ -5,7 +5,9 @@ from database import connection
 from migrations import check_version
 from datetime import datetime
 from fastapi import HTTPException, UploadFile, File
-from fastapi.responses import JSONResponse
+from activity404 import ActivityGate, ExclusiveMiddleware
+from backup403 import snapshot
+import logging
 import timeframe
 
 LIMIT=200*1024*1024
@@ -70,26 +72,32 @@ def restore(m,path):
             target=Path(d)/'checked.sqlite3'
             counts=normalized(path,m.DB,target)
             saved=timeframe.backup(m,kind='before_restore')
-            with connection(target) as src, connection(m.DB,timeout_ms=10000) as dst:
-                src.backup(dst)
+            # Atomic publication only after verification; never replace a live journal.
+            if any(Path(str(m.DB)+suffix).exists() for suffix in ('-wal','-shm','-journal')):
+                raise ValueError('CSDL còn tệp nhật ký. Hãy dừng phần mềm và kiểm tra.')
+            snapshot(target,m.DB,replace=True)
+            audit(m,'Phục hồi thành công',Path(path).name)
             return {'counts':counts,'safety_backup':os.path.basename(saved)}
-    except (sqlite3.Error,ValueError) as e: raise HTTPException(422,'Không thể sử dụng bản sao: '+str(e))
+    except (sqlite3.Error,ValueError,OSError) as e:
+        audit(m,'Phục hồi thất bại',Path(path).name)
+        raise HTTPException(422,'Không thể phục hồi bản sao: '+str(e)) from e
+
+
+def audit(m, action, name):
+    # Audit failure must not turn a committed restore into a reported failure.
+    try:
+        with m.db() as c:
+            c.execute('CREATE TABLE IF NOT EXISTS data93_log(id INTEGER PRIMARY KEY,action TEXT,name TEXT,created TEXT)')
+            c.execute('INSERT INTO data93_log(action,name,created) VALUES(?,?,?)',
+                      (action,name,datetime.now().isoformat(timespec='seconds')))
+    except Exception:
+        logging.getLogger(__name__).exception('Không thể ghi nhật ký phục hồi')
+
 
 def install(m):
     with m.db() as c: complete(c)
-    active=0
-    restoring=False
-    @m.app.middleware('http')
-    async def exclusive(request,call_next):
-        nonlocal active,restoring
-        is_restore=request.url.path=='/api/backup97/restore' and request.method=='POST'
-        if restoring or (is_restore and active): return JSONResponse({'detail':'Đang có thao tác dữ liệu. Hãy đóng các tab khác và thử lại.'},status_code=409)
-        if is_restore: restoring=True
-        active+=1
-        try: return await call_next(request)
-        finally:
-            active-=1
-            if is_restore: restoring=False
+    m.activity_gate = ActivityGate()
+    m.app.add_middleware(ExclusiveMiddleware,gate=m.activity_gate)
     def locate(name):
         if not re.fullmatch(r'[A-Za-z0-9_-]+\.sqlite3',name): raise HTTPException(400,'Tên bản sao không hợp lệ')
         p=m.DB.parent/'backups'/name

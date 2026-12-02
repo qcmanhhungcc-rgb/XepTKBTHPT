@@ -220,6 +220,7 @@ def install(m):
   with lock:
    if any(j['phase'] in ('building','solving') for j in jobs.values()): raise HTTPException(409,'Đang có lượt xếp TKB')
    while len(jobs)>=10: jobs.pop(next(iter(jobs)))
+   m.activity_gate.start_solver()
    jid=uuid.uuid4().hex; job={'phase':'building','stop':threading.Event(),'started':time.monotonic(),'solutions':0}; jobs[jid]=job
   def work():
    try:
@@ -227,7 +228,12 @@ def install(m):
      c.execute('BEGIN IMMEDIATE'); result=solve(c,pid,seconds,ids,workers,data.get('hint_id'),bool(data.get('keep')),job,data.get('session_scope','both'))
     job.update(result=result,phase='done')
    except Exception as e: job.update(error=str(e.detail if isinstance(e,HTTPException) else e),phase='error')
-  threading.Thread(target=work,daemon=True).start()
+   finally: m.activity_gate.finish_solver()
+  try: threading.Thread(target=work,daemon=True).start()
+  except BaseException:
+   with lock: jobs.pop(jid,None)
+   m.activity_gate.finish_solver()
+   raise
   return {'id':jid}
  @m.app.get('/api/solver/jobs/status/{jid}')
  def progress(jid:str):
