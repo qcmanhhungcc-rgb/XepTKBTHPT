@@ -89,7 +89,11 @@ def evaluate(c,pid,result):
  issues.extend(f'Ràng buộc bắt buộc {r["group"]}/{r["id"]}: {r["rule"]} ({r["amount"]})' for r in advanced["details"] if r["mode"]=="hard")
  from reserve946 import assess as reserve_assess, issues as reserve_issues
  reserve=reserve_assess(c,pid,result,slots); issues.extend(reserve_issues(reserve))
- return dict(reserve=reserve,position_cost=position_cost,advanced=advanced,scope=scope,expected=expected,actual=actual,issues=issues,teachers=ts,classes=cs,fixed_total=len(fixed),fixed_ok=sum((r['assignment_id'],r['slot_id']) in seen for r in fixed),criteria=[compact(ts),compact(cs),round(100*sum(preferences)/len(preferences),2) if preferences else None],pairs=sum(pairs.values()))
+ from teacher_quality504 import report as teacher_report
+ for a in aa.values():
+  if a['teacher_id'] is not None: groups['teacher'][a['teacher_id']]
+ teacher_quality=teacher_report(groups['teacher'],advanced['details'],selected is not None,result.get('session_scope'))
+ return dict(teacher_quality=teacher_quality,reserve=reserve,position_cost=position_cost,advanced=advanced,scope=scope,expected=expected,actual=actual,issues=issues,teachers=ts,classes=cs,fixed_total=len(fixed),fixed_ok=sum((r['assignment_id'],r['slot_id']) in seen for r in fixed),criteria=[compact(ts),compact(cs),round(100*sum(preferences)/len(preferences),2) if preferences else None],pairs=sum(pairs.values()))
 
 def install(m):
  @m.app.get('/api/solver/quality/{rid}')
