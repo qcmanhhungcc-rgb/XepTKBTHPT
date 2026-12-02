@@ -24,11 +24,19 @@ def adjacent_pairs(entries):
    for w in index.get((u,n+1),()): yield n,v,u,w
 
 
-def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=None,session_scope="both"):
+def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=None,session_scope="both", base_run_id=None):
  started=time.monotonic()
  p=c.execute('SELECT * FROM projects WHERE id=?',(pid,)).fetchone()
  if not p: raise HTTPException(404,'Không tìm thấy phương án')
  term=p['term_id'];
+ base=None
+ if base_run_id is not None:
+  from reschedule507 import load
+  base=load(c,pid,base_run_id,class_ids,session_scope)
+  requested_ids,requested_scope=class_ids,session_scope
+  class_ids,session_scope=None,'both'
+  hint_id=base_run_id
+  keep=True
  from groups954 import specs, split
  slots={s['id']:dict(s) for s in c.execute('SELECT * FROM slots WHERE term_id=?',(term,)) if s['activity']!='Không sử dụng'}
  aa={a['id']:dict(a) for a in c.execute('SELECT a.*,p.class_id,p.subject_id,p.session,p.activity FROM assignments a JOIN plans p ON p.id=a.plan_id WHERE p.term_id=?',(term,))}
@@ -178,6 +186,9 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
     if v.Index() not in hinted:
      model.AddHint(v,1); hinted.add(v.Index()); hint_count+=1
     if keep: penalties.append(-v*10000)
+ if base is not None:
+  from reschedule507 import pin
+  required=pin(model,x,units,aa,slots,base,requested_ids,requested_scope)
  model.Minimize(sum(penalties))
  validation=model.Validate()
  if validation: raise HTTPException(422,"Mô hình không hợp lệ: "+validation)
@@ -211,6 +222,16 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   counts=Counter(r['assignment_id'] for r in result['rows'])
   for i,a in aa.items():
    if counts[i]!=a['periods']: raise RuntimeError('Sai số tiết kết quả')
+  if base is not None:
+   from reschedule507 import verify
+   verify(result['rows'],aa,slots,requested_ids,requested_scope,required)
+   locks=base.get('manual_locks',[])
+   if not {tuple(k) for k in locks} <= {(r['assignment_id'],r['slot_id']) for r in result['rows']}:
+    raise HTTPException(422,'Kết quả làm mất tiết khóa')
+   result['manual_locks']=locks
+   from reschedule_report571 import compare
+   result['reschedule_report']=compare(base,result['rows'],slots,requested_ids,requested_scope)
+   result['reschedule']={'base_run_id':base_run_id,'class_ids':requested_ids,'session_scope':requested_scope,'preserved_periods':len(required)}
   from result_guard943 import validate
   validate(c,pid,result)
   result["reserve"]=reserve946.assess(c,pid,result,slots)
@@ -223,7 +244,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  if job and job['stop'].is_set() and not result.get('run_id'): result['status']='CANCELLED'
  return result
 
-def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=False, job=None, session_scope='both'):
+def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=False, job=None, session_scope='both', base_run_id=None):
  """Solve on a private copy; publish only if the live database is unchanged."""
  from contextlib import closing
  snapshot_started=time.monotonic()
@@ -235,7 +256,7 @@ def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=Fa
   if live.execute('PRAGMA data_version').fetchone()[0]!=version:
    raise HTTPException(409,'Dữ liệu thay đổi khi tạo bản chụp. Hãy xếp lại TKB.')
   snapshot_seconds=time.monotonic()-snapshot_started
-  result=solve(snapshot,pid,seconds,ids,workers,hint_id,keep,job,session_scope)
+  result=solve(snapshot,pid,seconds,ids,workers,hint_id,keep,job,session_scope,**({'base_run_id':base_run_id} if base_run_id is not None else {}))
   if job and job['stop'].is_set():
    from diagnosis503 import explain
    return {'status':'CANCELLED','seconds':result.get('seconds',0),'rows':[],'diagnosis':explain('CANCELLED')}
@@ -282,7 +303,7 @@ def install(m):
    jid=uuid.uuid4().hex; job={'phase':'building','stop':threading.Event(),'started':time.monotonic(),'solutions':0,'publish_lock':threading.Lock()}; jobs[jid]=job
   def work():
    try:
-    result=execute_snapshot(m,pid,seconds,ids,workers,data.get('hint_id'),bool(data.get('keep')),job,data.get('session_scope','both'))
+    result=execute_snapshot(m,pid,seconds,ids,workers,data.get('hint_id'),bool(data.get('keep')),job,data.get('session_scope','both'),data.get('base_run_id'))
     job.update(result=result,phase='done')
    except Exception as e: job.update(error=str(e.detail if isinstance(e,HTTPException) else e),phase='error')
    finally: m.activity_gate.finish_solver()
@@ -319,7 +340,7 @@ def install(m):
    job={'stop':threading.Event(),'publish_lock':threading.Lock()}
    direct_jobs[jid]=job
   try:
-   return execute_snapshot(m,pid,seconds,ids,job=job,session_scope=data.get('session_scope','both'))
+   return execute_snapshot(m,pid,seconds,ids,job=job,session_scope=data.get('session_scope','both'),base_run_id=data.get('base_run_id'))
   except ImportError: raise HTTPException(503,'Chưa cài OR-Tools trong môi trường Backend')
   finally:
    with lock: direct_jobs.pop(jid,None)

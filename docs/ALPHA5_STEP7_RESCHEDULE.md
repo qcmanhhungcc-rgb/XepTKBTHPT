@@ -1,0 +1,5 @@
+# Alpha.5 Step 7 — Partial rescheduling
+
+Optional `base_run_id` on both solver endpoints activates full-school, both-session solving with hard equalities for every candidate outside the requested class/session scope. Existing fixed_lessons remain hard constraints. Base manual_locks are pinned and copied to the new run. Shared decision variables preserve linked classes and afternoon blocks. The result is checked against the exact preserved assignment/slot set before publishing a new run. Existing snapshot publication and cancellation guards remain in force.
+
+Only complete, successful block3 base runs in the same project that pass current result validation are accepted. Changed assignments may require a new full solve. The existing keep preference is enabled for this mode; no new weight is introduced. UI supports one class or all classes; API accepts multiple classes. No independent lock table or database migration is added. The original run is never updated by this operation. Full-model solving is not necessarily faster. CP-SAT integration and frontend build require verification on the target environment.
