@@ -34,6 +34,12 @@ def build(c,pid,rid,view='classes',entity=0,group=0,session='all',activity='all'
   if view=='teachers' and (entity and t['id']!=entity or group and t['department_id']!=group): continue
   if layout=='vnedu' and not sub.get('vnedu'): warnings.append('Chưa khai báo tên vnEdu: '+sub['name'])
   rows.append(dict(class_id=cl['id'],teacher_id=t['id'],day=s['day'],session=s['session'],period=s['period'],subject=sub['short_name'] or sub['name'],vnedu=sub.get('vnedu') or sub['name'],teacher=t['short_name'] or t['name'],teacher_full=t['name'],class_name=cl['name'],activity=a['activity'],group_id=valid.get((r['assignment_id'],s['id']))))
+ if view=='classes' and layout!='vnedu' and activity=='all':
+  from activities import scheduled
+  for a in scheduled(c,pid,d):
+   cl=maps['classes'].get(a['class_id'])
+   if not cl or (entity and cl['id']!=entity) or (group and cl['grade']!=group) or (session!='all' and a['session']!=session): continue
+   rows.append(dict(class_id=cl['id'],day=a['day'],session=a['session'],period=a['period'],subject=a['activity_name'],teacher='',activity_color=a['color']))
  field='class_id' if view=='classes' else 'teacher_id'; ids=sorted({r[field] for r in rows},key=lambda i:maps[view][i]['name'])
  if not rows: warnings.append('Không có tiết phù hợp bộ lọc.')
  sessions=['Sáng','Chiều'] if session=='all' else [session]; available={'morning':['Sáng'],'afternoon':['Chiều']}.get(d.get('session_scope'),['Sáng','Chiều']); sessions=[b for b in sessions if b in available]; periods=lambda b: range(1,4 if b=='Chiều' and d.get('afternoon_unit')=='block3' else 6); days=sorted({s['day'] for s in maps['slots'].values() if s['term_id']==p['term_id'] and s['activity']!='Không sử dụng' and s['session'] in sessions}); positions=[(d,b,n) for d in days for b in sessions for n in periods(b)]
@@ -46,7 +52,7 @@ def build(c,pid,rid,view='classes',entity=0,group=0,session='all',activity='all'
     else: lines.append(r['subject']+' – '+r['class_name'])
    lines.extend(sub+' – '+ '+'.join(dict.fromkeys(names)) for (_,sub),names in grouped.items())
    return '\n'.join(dict.fromkeys(lines))
-  return '\n'.join(dict.fromkeys(r['subject']+' – '+r['teacher'] for r in rr))
+  return '\n'.join(dict.fromkeys(r['subject']+(' – '+r['teacher'] if r['teacher'] else '') for r in rr))
  idx=defaultdict(list)
  for r in rows: idx[(r[field],r['day'],r['session'],r['period'])].append(r)
  if layout=='individual':
@@ -55,6 +61,20 @@ def build(c,pid,rid,view='classes',entity=0,group=0,session='all',activity='all'
   tables=[dict(name='Dữ liệu vnEdu tham khảo',headers=['Lớp','Thứ','Buổi','Tiết','Môn học','Giáo viên'],rows=[[r['class_name'],r['day'],r['session'],r['period'],r['vnedu'],r['teacher_full']] for r in sorted(rows,key=lambda r:(r['class_name'],r['day'],r['session'],r['period']))])]
  else:
   tables=[dict(name='Toàn trường' if not entity else maps[view][entity]['name'],headers=['Thứ','Buổi','Tiết']+[maps[view][i]['name'] for i in ids],rows=[[('CN' if d==8 else 'T'+str(d)),b,n]+[cell(idx[i,d,b,n]) for i in ids] for d,b,n in positions])]
+ if view=='classes' and layout!='vnedu':
+  for j,t in enumerate(tables):
+   colors={}
+   if layout=='individual':
+    for ri,(b,n) in enumerate(((b,n) for b in sessions for n in periods(b)),4):
+     for ci,day in enumerate(days,2):
+      for r in idx[ids[j],day,b,n]:
+       if r.get('activity_color'): colors[f'{ri}:{ci}']=r['activity_color']
+   else:
+    for ri,(day,b,n) in enumerate(positions,4):
+     for ci,i in enumerate(ids,4):
+      for r in idx[i,day,b,n]:
+       if r.get('activity_color'): colors[f'{ri}:{ci}']=r['activity_color']
+   t['activity_colors']=colors
  return dict(title=title.strip() or 'THỜI KHÓA BIỂU',effective=effective or p['effective'] or '',version=d.get('name') or run['created'],count=len(rows),warnings=list(dict.fromkeys(warnings)),tables=tables)
 
 def workbook(data):
@@ -69,6 +89,8 @@ def workbook(data):
     if cell.row==3: cell.fill=PatternFill('solid',fgColor='234F79')
     elif cell.row>3:
      cell.fill=PatternFill('solid',fgColor='EAF1F8' if cell.row%2==0 else 'FFFFFF'); cell.border=Border(bottom=Side(style='thin',color='D5DFE9'))
+    color=t.get('activity_colors',{}).get(f'{cell.row}:{cell.column}','')
+    if re.fullmatch(r'#[0-9a-fA-F]{6}',color): cell.fill=PatternFill('solid',fgColor=color[1:])
    s.row_dimensions[row[0].row].height=30 if row[0].row>3 else 24
   for k in range(1,n+1): s.column_dimensions[get_column_letter(k)].width=18 if k>3 else 14
   s.freeze_panes='B4'; s.print_title_rows='1:3'; s.sheet_properties.pageSetUpPr.fitToPage=True; s.page_setup.orientation='landscape'; s.page_setup.paperSize=s.PAPERSIZE_A4; s.page_setup.fitToWidth=1; s.page_setup.fitToHeight=0

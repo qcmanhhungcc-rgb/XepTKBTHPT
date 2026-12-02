@@ -83,7 +83,7 @@ def init():
   c.execute("UPDATE classes SET level=CASE WHEN grade BETWEEN 6 AND 9 THEN 'THCS' WHEN grade BETWEEN 10 AND 12 THEN 'THPT' END WHERE level IS NULL")
   groups953.init(c)
 init()
-app=FastAPI(title='Xếp TKB THPT API',version='1.0.0-alpha.5-final')
+app=FastAPI(title='Xếp TKB THPT API',version='1.0.0-alpha.5-final.2')
 
 @app.get("/api/offline-identity")
 def offline_identity():
@@ -278,6 +278,7 @@ install(sys.modules[__name__])
 constraints.install(sys.modules[__name__])
 import matrix_rules
 matrix_rules.install(sys.modules[__name__])
+activities.install(sys.modules[__name__])
 import timeframe
 timeframe.install(sys.modules[__name__])
 import data93

@@ -43,6 +43,11 @@ def generate(c,pid,rid,selected,title='',effective='',teacher_ids='',standalone=
   if not sub.get('vnedu') and 'vnedu' in selected: warnings.append('Kiểm tra tên môn vnEdu: '+name)
  for (ti,pos,gid,sub),names in merged.items(): idx['gv',ti,*pos].append(sub+' - '+'+'.join(dict.fromkeys(names)))
  w=Workbook();w.remove(w.active)
+ from activities import scheduled
+ activity_colors={}
+ for a in scheduled(c,pid,run):
+  key=('lop',a['class_id'],a['day'],a['session'],a['period'])
+  idx[key].append(a['activity_name']); activity_colors[key]=a['color']
  def sheet(name):
   name=re.sub(r'[\\/*?:\[\]]','_',name)[:31]; base=name; i=2
   while name in w.sheetnames: name=base[:27]+'_'+str(i);i+=1
@@ -90,6 +95,15 @@ def generate(c,pid,rid,selected,title='',effective='',teacher_ids='',standalone=
     for n in range(1,4 if b=='Chiều' and run.get('afternoon_unit')=='block3' else 6):s.append([d if s.max_row+1==start else None,('S' if b=='Sáng' else 'C')+str(n) if suffix=='sc' else n]+['\n'.join(dict.fromkeys(idx[kind,i,d,b,n])) for i in ids])
    s.merge_cells(start_row=start,start_column=1,end_row=s.max_row,end_column=1)
   style(s,5,[8,8]+[17]*len(ids)); apply_sample(s,'TKB')
+  if kind=='lop':
+   row=6
+   for d in days:
+    for b in (['Sáng','Chiều'] if suffix=='sc' else ['Sáng' if suffix=='s' else 'Chiều']):
+     for n in range(1,4 if b=='Chiều' and run.get('afternoon_unit')=='block3' else 6):
+      for col,i in enumerate(ids,3):
+       color=activity_colors.get((kind,i,d,b,n),'') or ''
+       if re.fullmatch(r'#[0-9a-fA-F]{6}',color): s.cell(row,col).fill=PatternFill('solid',fgColor=color[1:])
+      row+=1
  for suffix in ('sc','s','c'):
   if 'lop_'+suffix in selected:matrix('lop',cids,suffix)
   if 'gv_'+suffix in selected:matrix('gv',tids,suffix)
