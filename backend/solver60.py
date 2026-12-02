@@ -1,4 +1,4 @@
-import json, uuid, datetime, os, time, threading
+import json, uuid, datetime, os, time, threading, sqlite3
 from collections import Counter
 from collections import defaultdict
 from fastapi import HTTPException
@@ -208,6 +208,32 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  if job and job['stop'].is_set() and not result.get('run_id'): result['status']='CANCELLED'
  return result
 
+def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=False, job=None, session_scope='both'):
+ """Solve on a private copy; publish only if the live database is unchanged."""
+ from contextlib import closing
+ with m.db() as live, closing(sqlite3.connect(':memory:')) as snapshot:
+  snapshot.row_factory=sqlite3.Row
+  snapshot.execute('PRAGMA foreign_keys=ON')
+  version=live.execute('PRAGMA data_version').fetchone()[0]
+  live.backup(snapshot)
+  if live.execute('PRAGMA data_version').fetchone()[0]!=version:
+   raise HTTPException(409,'Dữ liệu thay đổi khi tạo bản chụp. Hãy xếp lại TKB.')
+  result=solve(snapshot,pid,seconds,ids,workers,hint_id,keep,job,session_scope)
+  if job and job['stop'].is_set(): return {'status':'CANCELLED','seconds':result.get('seconds',0),'rows':[]}
+  if not result.get('run_id'): return result
+  live.execute('BEGIN IMMEDIATE')
+  if live.execute('PRAGMA data_version').fetchone()[0]!=version:
+   raise HTTPException(409,'Dữ liệu đã thay đổi trong khi xếp. Hãy xếp lại TKB.')
+  # Serialize cancellation against the final commit, not the search.
+  from contextlib import nullcontext
+  with job['publish_lock'] if job else nullcontext():
+   if job and job['stop'].is_set(): return {'status':'CANCELLED','seconds':result.get('seconds',0),'rows':[]}
+   live.execute('CREATE TABLE IF NOT EXISTS solver_runs (id TEXT PRIMARY KEY, project_id INTEGER, created TEXT, result TEXT)')
+   live.execute('INSERT INTO solver_runs VALUES (?,?,?,?)',(result['run_id'],pid,datetime.datetime.now().isoformat(),json.dumps(result,ensure_ascii=False)))
+   live.commit()
+   if job: job['published']=True
+  return result
+
 def install(m):
  jobs={}; lock=threading.Lock()
  @m.app.post('/api/solver/jobs/{pid}')
@@ -221,11 +247,10 @@ def install(m):
    if any(j['phase'] in ('building','solving') for j in jobs.values()): raise HTTPException(409,'Đang có lượt xếp TKB')
    while len(jobs)>=10: jobs.pop(next(iter(jobs)))
    m.activity_gate.start_solver()
-   jid=uuid.uuid4().hex; job={'phase':'building','stop':threading.Event(),'started':time.monotonic(),'solutions':0}; jobs[jid]=job
+   jid=uuid.uuid4().hex; job={'phase':'building','stop':threading.Event(),'started':time.monotonic(),'solutions':0,'publish_lock':threading.Lock()}; jobs[jid]=job
   def work():
    try:
-    with m.db() as c:
-     c.execute('BEGIN IMMEDIATE'); result=solve(c,pid,seconds,ids,workers,data.get('hint_id'),bool(data.get('keep')),job,data.get('session_scope','both'))
+    result=execute_snapshot(m,pid,seconds,ids,workers,data.get('hint_id'),bool(data.get('keep')),job,data.get('session_scope','both'))
     job.update(result=result,phase='done')
    except Exception as e: job.update(error=str(e.detail if isinstance(e,HTTPException) else e),phase='error')
    finally: m.activity_gate.finish_solver()
@@ -239,24 +264,28 @@ def install(m):
  def progress(jid:str):
   j=jobs.get(jid)
   if not j: raise HTTPException(404,'Không tìm thấy lượt xếp')
-  return {**{k:v for k,v in j.copy().items() if k not in ('stop','started')},'elapsed':time.monotonic()-j['started'],'stopping':j['stop'].is_set()}
+  return {**{k:v for k,v in j.copy().items() if k not in ('stop','started','publish_lock','published')},'elapsed':time.monotonic()-j['started'],'stopping':j['stop'].is_set()}
  @m.app.post('/api/solver/jobs/stop/{jid}')
  def stop(jid:str):
   j=jobs.get(jid)
   if not j: raise HTTPException(404,'Không tìm thấy lượt xếp')
-  j['stop'].set(); return {'ok':True}
+  with j['publish_lock']:
+   if j.get('published') or j['phase'] in ('done','error'): return {'ok':False}
+   j['stop'].set()
+  return {'ok':True}
 
  @m.app.post('/api/solver/run/{pid}')
  def run(pid:int, data:dict):
   try: seconds=int(data.get('seconds',60))
   except (ValueError,TypeError): raise HTTPException(422,'Thời gian không hợp lệ')
   if not 1<=seconds<=900: raise HTTPException(422,'Thời gian từ 1 đến 900 giây')
+  ids=data.get('class_ids')
+  if ids is not None and (not isinstance(ids,list) or any(type(i)!=int for i in ids)): raise HTTPException(422,'Danh sách lớp không hợp lệ')
+  m.activity_gate.start_solver()
   try:
-   with m.db() as c:
-    ids=data.get('class_ids')
-    if ids is not None and (not isinstance(ids,list) or any(type(i)!=int for i in ids)): raise HTTPException(422,'Danh sách lớp không hợp lệ')
-    c.execute('BEGIN IMMEDIATE'); return solve(c,pid,seconds,ids,session_scope=data.get('session_scope','both'))
+   return execute_snapshot(m,pid,seconds,ids,session_scope=data.get('session_scope','both'))
   except ImportError: raise HTTPException(503,'Chưa cài OR-Tools trong môi trường Backend')
+  finally: m.activity_gate.finish_solver()
  @m.app.get('/api/solver/history/{pid}')
  def history(pid:int):
   with m.db() as c:

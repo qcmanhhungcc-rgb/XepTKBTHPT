@@ -29,6 +29,8 @@ class ActivityGate:
         with self.lock:
             if self.restoring:
                 raise HTTPException(409, 'Đang phục hồi CSDL. Hãy thử lại sau.')
+            if self.solvers:
+                raise HTTPException(409, 'Đang có lượt xếp TKB')
             self.solvers += 1
 
     def finish_solver(self):
