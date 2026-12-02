@@ -294,14 +294,18 @@ bulk_fixed.install(sys.modules[__name__])
 async def import_xlsx(t,file:UploadFile=File(...)):
  fs=fields(t); raw=await file.read(5_000_001)
  if len(raw)>5_000_000: raise HTTPException(413,'Tệp quá lớn')
+ w=None
  try: w=load_workbook(io.BytesIO(raw),read_only=True,data_only=True); rows=iter(w.active.values); headers=list(next(rows))
- except Exception: raise HTTPException(422,'Không đọc được tệp XLSX')
- mapping=excel_mapping(t,headers)
+ except Exception:
+  if w is not None: w.close()
+  raise HTTPException(422,'Không đọc được tệp XLSX')
  n=0
  try:
+  mapping=excel_mapping(t,headers)
   with db() as c:
+   c.execute('BEGIN IMMEDIATE')
    for i,row in enumerate(rows,2):
-    if i>10002: raise HTTPException(422,'Tối đa 10000 dòng')
+    if i>10001: raise HTTPException(422,'Tối đa 10000 dòng')
     if not any(v is not None for v in row): continue
     try: insert(c,t,clean(t,excel_data(c,t,row,mapping))); n+=1
     except HTTPException as e: raise HTTPException(e.status_code,f'Dòng {i}: {e.detail}')
@@ -448,9 +452,10 @@ def delete(t,id:int, cascade:bool=False):
  fields(t)
  try:
   with db() as c:
+   c.execute('BEGIN IMMEDIATE')
+   if t=='projects' and c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='solver_runs'").fetchone() and c.execute('SELECT 1 FROM solver_runs WHERE project_id=?',(id,)).fetchone(): raise HTTPException(409,'Phương án còn lịch sử TKB; cần xử lý lịch sử trước khi xóa.')
    if t=='teachers':
     if not cascade: raise HTTPException(422,'Cần xác nhận xóa giáo viên và dữ liệu liên quan')
-    c.execute('BEGIN IMMEDIATE')
     return {'ok':True,'removed':purge_teacher(c,id)}
    if not c.execute(f'DELETE FROM {t} WHERE id=?',(id,)).rowcount: raise HTTPException(404,'Không tìm thấy')
  except sqlite3.IntegrityError as e: raise HTTPException(409,'Còn liên kết chưa được hỗ trợ; đã hoàn tác toàn bộ thao tác xóa.') from e
@@ -463,6 +468,7 @@ def delete_all(t, confirm:bool=False):
  try:
   with db() as c:
    c.execute('BEGIN IMMEDIATE')
+   if t=='projects' and c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='solver_runs'").fetchone() and c.execute('SELECT 1 FROM solver_runs LIMIT 1').fetchone(): raise HTTPException(409,'Còn lịch sử TKB; cần xử lý lịch sử trước khi xóa phương án.')
    if t=='assignments':
     c.execute('DELETE FROM fixed_lessons WHERE assignment_id IN (SELECT id FROM assignments)')
    n=c.execute(f'DELETE FROM {t}').rowcount

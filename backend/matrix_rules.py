@@ -12,9 +12,13 @@ def install(m):
    project=c.execute('SELECT * FROM projects WHERE id=?',(project_id,)).fetchone()
    if not project or not c.execute(f'SELECT 1 FROM {target} WHERE id=?',(target_id,)).fetchone(): raise HTTPException(404,'Không tìm thấy phương án hoặc đối tượng')
    changes=data.get('changes')
-   if not isinstance(changes,list): raise HTTPException(422,'Danh sách thay đổi không hợp lệ')
+   if not isinstance(changes,list) or len(changes)>10000: raise HTTPException(422,'Danh sách thay đổi không hợp lệ')
+   seen=set()
    for item in changes:
+    if not isinstance(item,dict): raise HTTPException(422,'Ô ràng buộc không hợp lệ')
     slot=item.get('slot_id'); state=item.get('state')
+    if type(slot) is not int or slot in seen: raise HTTPException(422,'Vị trí không hợp lệ hoặc trùng lặp')
+    seen.add(slot)
     mode_id=item.get('mode_id')
     if mode_id is not None:
      mode=c.execute('SELECT * FROM operation_modes WHERE id=?',(mode_id,)).fetchone()

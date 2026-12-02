@@ -27,13 +27,19 @@ def install(m):
  def matrix(d:dict):
   def work(c):
    mode=d.get('mode'); cells=d.get('cells',[])
-   if mode not in ('plans','assignments') or len(cells)>10000: fail('Ma trận không hợp lệ')
+   if mode not in ('plans','assignments') or not isinstance(cells,list) or len(cells)>10000: fail('Ma trận không hợp lệ')
    # Only changed cells are sent. Apply decreases first to allow teacher redistribution.
    pending=[]
    seen=set()
    for x in cells:
-    n=x['periods']
+    if not isinstance(x,dict): fail('Ô ma trận không hợp lệ')
+    n=x.get('periods')
     if type(n)!=int or not 0<=n<=140: fail('Số tiết phải là số nguyên 0–140')
+    required=('class_id','subject_id') if mode=='plans' or x.get('plan_id') is None else ('plan_id',)
+    if mode=='assignments': required+=('teacher_id',)
+    if any(type(x.get(k)) is not int or x[k]<=0 for k in required): fail('Mã liên kết ô ma trận không hợp lệ')
+    if mode=='plans' or x.get('plan_id') is None:
+     if any(k not in d for k in ('term_id','activity','session')): fail('Thiếu phạm vi ma trận')
     if mode=='plans':
      keys=dict(term_id=d['term_id'],class_id=x['class_id'],subject_id=x['subject_id'],activity=d['activity'],session=d['session'])
     else:
@@ -45,6 +51,10 @@ def install(m):
        save(c,'plans',dict(pk,code=uid(),name='KH',periods=0))
        p=c.execute('SELECT id FROM plans WHERE '+' AND '.join(k+'=?' for k in pk),list(pk.values())).fetchone()
       x=dict(x,plan_id=p['id'])
+     plan=c.execute('SELECT * FROM plans WHERE id=?',(x['plan_id'],)).fetchone()
+     if not plan or any(k in d and d[k]!=plan[k] for k in ('term_id','activity','session')): fail('Kế hoạch không thuộc phạm vi ma trận')
+     if any(k in x and x[k]!=plan[k] for k in ('class_id','subject_id')): fail('Lớp hoặc môn không khớp kế hoạch')
+     if not c.execute('SELECT 1 FROM teachers WHERE id=?',(x['teacher_id'],)).fetchone(): fail('Giáo viên không tồn tại')
      keys=dict(plan_id=x['plan_id'],teacher_id=x['teacher_id'])
     key=tuple(keys.values())
     if key in seen: fail('Ma trận chứa ô trùng lặp; hãy tải lại dữ liệu.')
@@ -69,12 +79,17 @@ def install(m):
  async def excel(table:str=Form(...),mapping:str=Form(...),sheet:str=Form(''),file:UploadFile=File(...)):
   fs=m.fields(table); raw=await file.read(5000001)
   if len(raw)>5000000: fail('Tệp quá lớn')
+  w=None
   try:
    mp=json.loads(mapping); w=load_workbook(io.BytesIO(raw),read_only=True,data_only=True); ws=w[sheet] if sheet else w.active; rows=iter(ws.values); headers=list(next(rows))
    if not isinstance(mp,dict): fail('Ánh xạ không hợp lệ')
    mp=m.excel_mapping(table,headers,mp)
-  except HTTPException: raise
-  except Exception: fail('Không đọc được Excel hoặc ánh xạ')
+  except HTTPException:
+   if w is not None: w.close()
+   raise
+  except Exception:
+   if w is not None: w.close()
+   fail('Không đọc được Excel hoặc ánh xạ')
   def work(c):
    count=0
    for i,row in enumerate(rows,2):
