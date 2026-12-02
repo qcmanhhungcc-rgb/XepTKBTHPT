@@ -4,6 +4,26 @@ from collections import defaultdict
 from fastapi import HTTPException
 from double_periods import eligible
 
+def decision_groups(valid, slots):
+ """Keep period-level accounting while sharing complete afternoon blocks."""
+ afternoon=defaultdict(dict)
+ for sid in valid:
+  slot=slots[sid]
+  if slot['session']=='Chiều': afternoon[slot['day']][slot['period']]=sid
+  else: yield (sid,)
+ for day, periods in afternoon.items():
+  if 2<=day<=8 and all(n in periods for n in (1,2,3)):
+   yield tuple(periods[n] for n in (1,2,3))
+
+def adjacent_pairs(entries):
+ index=defaultdict(list)
+ for n,v,u,activity in entries:
+  if activity=='Chính khóa': index[u,n].append(v)
+ for n,v,u,activity in entries:
+  if activity=='Chính khóa':
+   for w in index.get((u,n+1),()): yield n,v,u,w
+
+
 def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=None,session_scope="both"):
  started=time.monotonic()
  p=c.execute('SELECT * FROM projects WHERE id=?',(pid,)).fetchone()
@@ -61,21 +81,18 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   a=aa[ids[0]]; ts=targets(ids); valid=[s for s in slots if all(allowed(aa[i],slots[s]) for i in ids)]
   if len(valid)<unit_counts[u]: raise HTTPException(422,'Thiếu vị trí: '+a['code'])
   if a['session']=='Chiều' and a['periods']%3: raise HTTPException(422,f"{a['code']}: phân công chiều {a['periods']} tiết phải chia hết cho 3")
+  groups=list(decision_groups(valid,slots))
+  valid=[s for group in groups for s in group]
+  for group in groups:
+   v=model.NewBoolVar(f'x{u}_{group[0]}')
+   for s in group: x[u,s]=v
   for s in valid:
-   v=model.NewBoolVar(f'x{u}_{s}'); x[u,s]=v
+   v=x[u,s]
    for t,k in ts: resources[t,k,s].append(v)
    for t,k in ts:
     for r in preferences[t,k,s]:
      penalties.append(v*(r['weight'] or 1)*profile['weights']['position']*100*(1 if r['kind']=='Hạn chế tiết' else -1))
   model.Add(sum(x[u,s] for s in valid)==unit_counts[u])
-  for day in range(2,9):
-   afternoon={slots[s]['period']:x[u,s] for s in valid if slots[s]['session']=='Chiều' and slots[s]['day']==day}
-   if all(n in afternoon for n in (1,2,3)):
-    model.Add(afternoon[1]==afternoon[2]); model.Add(afternoon[2]==afternoon[3])
-   else:
-    for v in afternoon.values(): model.Add(v==0)
-   for n,v in afternoon.items():
-    if n not in (1,2,3): model.Add(v==0)
   for i in ids:
    for sid in valid:
     slot=slots[sid]; key=(aa[i]['class_id'],a['subject_id'],slot['day'],slot['session'])
@@ -89,13 +106,10 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   if not double.get(subject,0):
    model.Add(total<=1); continue
   candidates=[]
-  for n,v,u,activity in entries:
-   if activity!='Chính khóa': continue
-   for m,w,z,other in entries:
-    if m!=n+1 or z!=u or other!='Chính khóa': continue
-    pair=model.NewBoolVar(f'pair_{cl}_{subject}_{day}_{bucket_session}_{u}_{n}')
-    model.Add(pair<=v); model.Add(pair<=w); model.Add(pair>=v+w-1)
-    candidates.append(pair); pairs[cl,subject].append(pair)
+  for n,v,u,w in adjacent_pairs(entries):
+   pair=model.NewBoolVar(f'pair_{cl}_{subject}_{day}_{bucket_session}_{u}_{n}')
+   model.Add(pair<=v); model.Add(pair<=w); model.Add(pair>=v+w-1)
+   candidates.append(pair); pairs[cl,subject].append(pair)
   model.Add(total<=2)
   model.Add(total<=1+sum(candidates))
  active={(t,k) for ids in units for t,k in targets(ids)}
@@ -148,9 +162,11 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   old=c.execute('SELECT result FROM solver_runs WHERE id=? AND project_id=?',(hint_id,pid)).fetchone() if c.execute("SELECT 1 FROM sqlite_master WHERE name='solver_runs'").fetchone() else None
   if not old: raise HTTPException(422,'Không tìm thấy TKB gợi ý')
   hints={(r['assignment_id'],r['slot_id']) for r in json.loads(old[0]).get('rows',[]) if r.get('assignment_id') in aa}
+  hinted=set()
   for (u,s),v in x.items():
    if all((i,s) in hints for i in units[u]):
-    model.AddHint(v,1); hint_count+=1
+    if v.Index() not in hinted:
+     model.AddHint(v,1); hinted.add(v.Index()); hint_count+=1
     if keep: penalties.append(-v*10000)
  model.Minimize(sum(penalties))
  validation=model.Validate()
@@ -171,7 +187,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   job['phase']='solving'; threading.Thread(target=watch,daemon=True).start()
  try: status=solver.Solve(model,Progress())
  finally: done.set()
- result={'afternoon_unit':'block3','session_scope':session_scope,'status':solver.StatusName(status),'seconds':solver.WallTime(),'rows':[], 'warnings':errors, 'optimization_profile':profile,'performance':{'build_seconds':build_seconds,'workers':workers,'variables':len(x),'hints':hint_count,'keep':keep,'stopped':bool(job and job['stop'].is_set())}, 'class_ids':sorted(selected) if selected is not None else None}
+ result={'afternoon_unit':'block3','session_scope':session_scope,'status':solver.StatusName(status),'seconds':solver.WallTime(),'rows':[], 'warnings':errors, 'optimization_profile':profile,'performance':{'build_seconds':build_seconds,'workers':workers,'variables':len({v.Index() for v in x.values()}),'candidate_positions':len(x),'model_variables':len(model.Proto().variables),'model_constraints':len(model.Proto().constraints),'hints':hint_count,'keep':keep,'stopped':bool(job and job['stop'].is_set())}, 'class_ids':sorted(selected) if selected is not None else None}
  if status in (cp_model.OPTIMAL,cp_model.FEASIBLE):
   for (u,s),v in x.items():
    if solver.Value(v):
