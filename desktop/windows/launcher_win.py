@@ -83,6 +83,8 @@ def run():
         log.info("backend_start")
         import main
         if main.app.version != VERSION: raise RuntimeError('Phiên bản Backend không khớp.')
+        from security410 import LocalBoundary
+        main.app.add_middleware(LocalBoundary, port=sock.getsockname()[1])
         token = secrets.token_urlsafe(32)
         class LocalServer(uvicorn.Server):
             async def shutdown(self, sockets=None):
@@ -136,8 +138,9 @@ def run():
         STATE.unlink(missing_ok=True)
         if HEADLESS: (HOME/'stop.token').unlink(missing_ok=True)
         if main: main.activity_gate.wait_idle()
+        interrupted = sys.exc_info()[0] is not None
         owner.__exit__(*sys.exc_info())
-        log.info("backend_stop")
+        log.info("backend_interrupted" if interrupted else "backend_stop")
         guard.close()
 
 if __name__=='__main__':

@@ -52,6 +52,8 @@ def serve(sock, base, frozen):
     import main
     folder = base / 'frontend_dist' if frozen else Path(__file__).resolve().parents[1] / 'frontend' / 'dist'
     app = attach(main.app, folder)
+    from security410 import LocalBoundary
+    app.add_middleware(LocalBoundary, port=sock.getsockname()[1])
     url = 'http://127.0.0.1:' + str(sock.getsockname()[1])
     def open_ready():
         for _ in range(100):

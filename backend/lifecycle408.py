@@ -27,7 +27,7 @@ def database_owner(path):
             raise RuntimeError('CSDL đang được sử dụng hoặc không thể khóa độc quyền.') from exc
         marker = Path(str(path) + '.session')
         if marker.exists():
-            log.warning('Phiên trước bị gián đoạn. Đang kiểm tra CSDL: %s', path)
+            log.warning('Phiên trước bị gián đoạn. Đang kiểm tra CSDL.')
         # Check before importing main, which initializes the schema.
         with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as c:
             if c.execute('PRAGMA quick_check').fetchall() != [('ok',)]:
