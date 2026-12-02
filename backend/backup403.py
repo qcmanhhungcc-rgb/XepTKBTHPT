@@ -52,7 +52,8 @@ def snapshot(source, destination, *, replace=False, before_publish=None):
             dst.execute('PRAGMA trusted_schema=OFF')
             dst.execute('PRAGMA journal_mode=DELETE')
             counts = verify(dst)
-        with tmp.open('rb') as f:
+        # Windows _commit requires a writable file descriptor.
+        with tmp.open('r+b') as f:
             os.fsync(f.fileno())
         if before_publish:
             before_publish()

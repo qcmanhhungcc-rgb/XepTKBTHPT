@@ -29,6 +29,17 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],1)
         self.assertFalse(list(self.root.glob('.tkb-backup-*')))
 
+    def test_sync_writable_descriptor(self):
+        import os
+        real_sync = os.fsync
+        def sync(fd):
+            # A zero-byte write checks access without changing the database.
+            os.write(fd, b'')
+            real_sync(fd)
+        with patch('backup403.os.fsync', side_effect=sync) as mocked:
+            self.assertEqual(snapshot(self.src,self.dst)['teachers'],1)
+            mocked.assert_called_once()
+
     def test_interrupt(self):
         def interrupt(): raise KeyboardInterrupt()
         with self.assertRaises(KeyboardInterrupt): snapshot(self.src,self.dst,before_publish=interrupt)
