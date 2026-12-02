@@ -235,7 +235,15 @@ def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=Fa
   return result
 
 def install(m):
- jobs={}; lock=threading.Lock()
+ jobs={}; lock=threading.Lock(); direct_jobs={}
+ def shutdown():
+  m.activity_gate.begin_shutdown()
+  with lock:
+   active=list(jobs.values())+list(direct_jobs.values())
+  for job in active:
+   with job['publish_lock']:
+    if not job.get('published'): job['stop'].set()
+ m.cancel_solvers=shutdown
  @m.app.post('/api/solver/jobs/{pid}')
  def start(pid:int,data:dict):
   try: seconds=int(data.get('seconds',60)); workers=int(data.get('workers',4))
@@ -281,11 +289,17 @@ def install(m):
   if not 1<=seconds<=900: raise HTTPException(422,'Thời gian từ 1 đến 900 giây')
   ids=data.get('class_ids')
   if ids is not None and (not isinstance(ids,list) or any(type(i)!=int for i in ids)): raise HTTPException(422,'Danh sách lớp không hợp lệ')
-  m.activity_gate.start_solver()
+  with lock:
+   m.activity_gate.start_solver()
+   jid=uuid.uuid4().hex
+   job={'stop':threading.Event(),'publish_lock':threading.Lock()}
+   direct_jobs[jid]=job
   try:
-   return execute_snapshot(m,pid,seconds,ids,session_scope=data.get('session_scope','both'))
+   return execute_snapshot(m,pid,seconds,ids,job=job,session_scope=data.get('session_scope','both'))
   except ImportError: raise HTTPException(503,'Chưa cài OR-Tools trong môi trường Backend')
-  finally: m.activity_gate.finish_solver()
+  finally:
+   with lock: direct_jobs.pop(jid,None)
+   m.activity_gate.finish_solver()
  @m.app.get('/api/solver/history/{pid}')
  def history(pid:int):
   with m.db() as c:
