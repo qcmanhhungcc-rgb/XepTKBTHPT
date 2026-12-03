@@ -80,12 +80,12 @@ def generate(c,pid,rid,selected,title='',effective='',teacher_ids='',standalone=
  if 'pcgd' in selected:
   s=sheet('PCGD');heading(s,6,'BẢNG PHÂN CÔNG GIẢNG DẠY');s.append(['TT','Giáo viên','Kiêm nhiệm','CN','Phân công chuyên môn','Số tiết']);
   from afternoon955 import effective_rows
-  effective={a['id']:a for a in effective_rows(c,p['term_id'],ass.values())}
+  effective_assignments={a['id']:a for a in effective_rows(c,p['term_id'],ass.values())}
   for i,ti in enumerate(tids,1):
    aa=[a for a in ass.values() if a['teacher_id']==ti]; grouped=defaultdict(set)
    for a in aa:
-    if a['class_id'] in classes and a['subject_id'] in subjects:grouped[subshort(subjects[a['subject_id']])+(' [Ngoài KH]' if a['id'] not in effective else '')].add(classes[a['class_id']]['name'])
-   s.append([i,teachers[ti]['name'],teachers[ti].get('position'),' , '.join(classes[x]['name'] for x in cids if classes[x].get('teacher_id')==ti),' + '.join(k+' ('+', '.join(sorted(v))+')' for k,v in grouped.items()),sum(a['periods']*(3 if a['session']=='Chiều' else 1) for a in effective.values() if a['teacher_id']==ti)])
+    if a['class_id'] in classes and a['subject_id'] in subjects:grouped[subshort(subjects[a['subject_id']])+(' [Ngoài KH]' if a['id'] not in effective_assignments else '')].add(classes[a['class_id']]['name'])
+   s.append([i,teachers[ti]['name'],teachers[ti].get('position'),' , '.join(classes[x]['name'] for x in cids if classes[x].get('teacher_id')==ti),' + '.join(k+' ('+', '.join(sorted(v))+')' for k,v in grouped.items()),sum(a['periods']*(3 if a['session']=='Chiều' else 1) for a in effective_assignments.values() if a['teacher_id']==ti)])
   style(s,5,[7,27,18,14,85,12]);s.freeze_panes='C6'; apply_sample(s,'PCGD')
  def matrix(kind,ids,suffix,dep=''):
   s=sheet('TKB_'+kind.upper()+'_'+suffix.upper()+('_'+dep if dep else ''));heading(s,2+len(ids),'THỜI KHÓA BIỂU – '+{'s':'BUỔI SÁNG','c':'BUỔI CHIỀU','sc':'SÁNG VÀ CHIỀU'}[suffix]);s.append(['THỨ','TIẾT']+[(classes[i]['name']+('\n('+short(teachers[classes[i]['teacher_id']])+')' if classes[i].get('teacher_id') in teachers else '')) if kind=='lop' else short(teachers[i]) for i in ids]);

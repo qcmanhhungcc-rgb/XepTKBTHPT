@@ -36,3 +36,16 @@ class ExportRoundTripTests(unittest.TestCase):
             book = load_workbook(generate(c, self.pid, 'a', {'vnedu'}, standalone=True, class_map={f'{cl}:Chính khóa': '10A1-Mapped'}))
             rows = list(book['Sheet1'].values)
             self.assertEqual([r[:4] for r in rows[1:] if r[3]], [('10A1-Mapped', 'S', 1, 'TIN')])
+
+    def test_bundle_effective_date_with_pcgd(self):
+        with main.db() as c:
+            c.execute("UPDATE projects SET effective=? WHERE id=?", ('07/12/2026', self.pid))
+            for override, expected in (('', '07/12/2026'), ('14/12/2026', '14/12/2026')):
+                for include_pcgd in (False, True):
+                    selected = {kind + '_' + suffix for kind in ('lop', 'gv', 'to') for suffix in ('s', 'c', 'sc')}
+                    if include_pcgd:
+                        selected.add('pcgd')
+                    book = load_workbook(generate(c, self.pid, 'a', selected, effective=override))
+                    for sheet in book.worksheets:
+                        if sheet.title.startswith('TKB_') or sheet.title == 'PCGD':
+                            self.assertIn('Thực hiện từ ngày ' + expected, [cell.value for cell in sheet[3]], sheet.title)
