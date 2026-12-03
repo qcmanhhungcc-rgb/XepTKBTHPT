@@ -6,7 +6,7 @@ import uvicorn
 from fastapi import HTTPException, Header
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-VERSION = '1.0.0-beta.3-final'
+VERSION = '1.0.0-rc.1'
 SERVICE = 'vn.xeptkb.thpt.windows.alpha1'
 HOME = Path(os.environ['LOCALAPPDATA']) / 'XepTKBTHPT-alpha1'
 DB = HOME / 'edu.sqlite3'
