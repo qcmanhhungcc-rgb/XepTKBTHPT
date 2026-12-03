@@ -59,14 +59,14 @@ def serve(sock, base, frozen):
         for _ in range(100):
             try:
                 with urllib.request.urlopen(url + '/api/version', timeout=1) as r:
-                    if json.load(r).get('version') == '1.0.0-beta.2.1':
+                    if json.load(r).get('version') == '1.0.0-beta.2-final':
                         if os.environ.get('TKB_READY_FILE'):
                             Path(os.environ['TKB_READY_FILE']).write_text(url)
                         if not os.environ.get("TKB_NO_BROWSER"):
                             webbrowser.open(url)
                         return
             except Exception: time.sleep(.2)
-    print('THỜI KHÓA BIỂU hTKB v1.0.0-beta.2.1:', url, '\nCSDL:', main.DB, '\nĐóng cửa sổ này để dừng phần mềm.')
+    print('THỜI KHÓA BIỂU hTKB v1.0.0-beta.2-final:', url, '\nCSDL:', main.DB, '\nĐóng cửa sổ này để dừng phần mềm.')
     threading.Thread(target=open_ready, daemon=True).start()
     class LocalServer(uvicorn.Server):
         async def shutdown(self, sockets=None):

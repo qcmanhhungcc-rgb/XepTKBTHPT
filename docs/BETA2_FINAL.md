@@ -1,0 +1,3 @@
+# Beta.2 Final — draft navigation safety
+
+Shared draft registry protects advanced matrices, TeachingGrid, manual timetable operations and catalog edit dialogs when changing menu/project or reloading the browser. Busy registered editors block in-app navigation. Browser unload uses native confirmation, subject to browser restrictions. Manual result replacement (open, solve, merge, delete history, close editor) checks the registry. Advanced form controls are disabled while saving. Existing confirmation and keyboard features remain unchanged. No schema or solver changes. Five registry unit tests added to Windows CI alongside search tests. Browser integration and other editors require further review; no claim of universal draft coverage.

@@ -1,9 +1,11 @@
+import {useDraftGuard} from './useDraftGuard';
 import {matchesSearch} from './search.mjs';
 import {norm} from './SmartSelect';
 import SmartSelect from './SmartSelect';
 import React,{useState,useEffect} from 'react';
 export default function Manual({all,project,result,request,onSave}:any){
  const [draft,D]=useState(result),[ops,O]=useState<any[]>([]),[redo,F]=useState<any[]>([]),[mode,A]=useState('class_id'),[cl,C]=useState(0),[gv,G]=useState(0),[source,S]=useState<any>(null),[busy,B]=useState(false),[message,M]=useState(''),[filter,Q]=useState(''),[preview,V]=useState<any>(null),[option,J]=useState(0);
+ useDraftGuard(ops.length>0,busy);
  const [drag,Drag]=useState<any>(null);
  const [target,Target]=useState<string|null>(null);
  const [menu,Menu]=useState<any>(null);
