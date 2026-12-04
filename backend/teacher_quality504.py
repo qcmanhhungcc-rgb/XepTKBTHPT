@@ -19,6 +19,7 @@ def describe(sessions):
             longest = max(longest, run)
             previous = period
     return dict(periods=sum(days.values()), days=len(days), sessions=len(sessions),
+                single_sessions=sum(len(p)==1 for p in sessions.values()),
                 gaps=sum(gaps), max_gap_session=max(gaps, default=0),
                 max_consecutive=longest, max_daily_load=max(days.values(), default=0),
                 max_session_load=max(map(len, sessions.values()), default=0),
@@ -39,6 +40,7 @@ def report(groups, details, partial=False, session_scope=None):
     rates = [r['gaps'] / r['periods'] for r in active]
     return dict(teachers=rows, partial=partial or session_scope in ('morning', 'afternoon'),
                 session_scope=session_scope, active_teachers=len(active),
+                total_single_sessions=sum(r['single_sessions'] for r in rows),
                 total_gaps=sum(r['gaps'] for r in rows),
                 teachers_with_gaps=sum(r['gaps'] > 0 for r in rows),
                 max_gaps=max((r['gaps'] for r in rows), default=0),

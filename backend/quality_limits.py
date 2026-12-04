@@ -1,5 +1,6 @@
 from collections import defaultdict, Counter
 from itertools import combinations
+from teacher_objective100 import daily_range
 import teacher_limits, class_limits, subject_limits, optimization
 
 def assess(c,pid,result,slots,aa,occupied):
@@ -28,7 +29,7 @@ def assess(c,pid,result,slots,aa,occupied):
                 days[d]+=len(p); gaps.append(max(p)-min(p)+1-len(p)); run=0; prev=None
                 for n in sorted(p):
                     run=run+1 if prev is not None and n==prev+1 else 1; runs.append(run); prev=n
-            n=sum(days.values()); summaries.append(dict(group=kind,id=target,class_id=ident[0] if kind=='subject' else None,periods=n,days=len(days),sessions=len(ss),gaps=sum(gaps)))
+            n=sum(days.values()); summaries.append(dict(group=kind,id=target,class_id=ident[0] if kind=='subject' else None,periods=n,days=len(days),sessions=len(ss),gaps=sum(gaps),single_sessions=sum(len(p)==1 for p in ss.values())))
             def add(key,amount,context=''):
                 r=cfg.get(key)
                 if not r or amount<=0:return
@@ -43,8 +44,10 @@ def assess(c,pid,result,slots,aa,occupied):
             if 'max_run' in cfg:
                 limit=cfg['max_run']['value']; add('max_run',sum(1 for run in runs if run>limit))
             add('no_gap',sum(gaps));add('compact',sum(gaps));add('start_first',sum(1 not in p for p in ss.values()));add('early_finish',sum(sum(x-starts.get(k,1) for x in p) for k,p in ss.items()));add('compact_week',len(ss));add('avoid_both',len(ss)-len(days))
+            if kind=='teacher' and not partial:add('avoid_single',sum(len(p)==1 for p in ss.values()))
             if kind=='subject':
                 if 'min_distance' in cfg:add('min_distance',sum(max(0,cfg['min_distance']['value']-(b-a)) for a,b in combinations(sorted(days),2)))
                 add('early',sum(sum(x-1 for x in p) for p in ss.values()));add('late',sum(sum(ends.get(k,x)-x for x in p) for k,p in ss.items()));add('spread',sum(max(0,3-(b-a)) for a,b in combinations(sorted(days),2))+3*(n-len(days)))
+            elif kind=='teacher':add('spread',daily_range(days.values()))
             else:add('spread',sum(abs(a-b) for a,b in combinations(days.values(),2)))
     return dict(details=details,summaries=summaries,profile=profile)

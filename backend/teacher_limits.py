@@ -2,7 +2,7 @@ from collections import defaultdict
 from fastapi import HTTPException
 import json
 LIMITS={'max_session':10,'min_session':10,'max_day':20,'max_run':10,'max_sessions':14,'max_days':7,'max_gap_session':10,'max_gap_week':70}
-SOFT={'compact','compact_week','spread','avoid_both'}
+SOFT={'compact','compact_week','spread','avoid_both','avoid_single'}
 def init(c):
  c.execute('CREATE TABLE IF NOT EXISTS teacher_limits (project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, teacher_id INTEGER REFERENCES teachers(id) ON DELETE CASCADE, config TEXT NOT NULL, PRIMARY KEY(project_id,teacher_id))')
 def load(c,pid):
@@ -50,6 +50,11 @@ def apply(model,c,pid,slots,resources,penalties,teachers,partial=False):
     sid=positions.get(n); v=model.NewBoolVar('teach');model.Add(v==sum(resources.get(('teacher_rules',tid,sid),[])));vs.append(v)
    on=active(vs);sessions.append(on);days[day].append((on,sum(vs)))
    bound('max_session',sum(vs))
+   if 'avoid_single' in cfg and not partial:
+    single=model.NewBoolVar('single_session')
+    model.Add(sum(vs)==1).OnlyEnforceIf(single)
+    model.Add(sum(vs)!=1).OnlyEnforceIf(single.Not())
+    penalties.append(single*cfg['avoid_single']['weight'])
    if not partial and 'min_session' in cfg:
     r=cfg['min_session'];expr=r['value']*on-sum(vs)
     if r['mode']=='hard':model.Add(expr<=0)
@@ -71,7 +76,7 @@ def apply(model,c,pid,slots,resources,penalties,teachers,partial=False):
    if 'avoid_both' in cfg:penalties.append((sum(a for a,n in entries)-on)*cfg['avoid_both']['weight'])
   bound('max_days',sum(ons))
   if 'compact_week' in cfg:penalties.append(sum(sessions)*cfg['compact_week']['weight'])
-  if 'spread' in cfg:
-   for i,(a,n) in enumerate(day_counts):
-    for b,m in day_counts[i+1:]:
-     v=model.NewIntVar(0,1000,'imbalance');model.Add(v>=n-m-100*(2-a-b));model.Add(v>=m-n-100*(2-a-b));penalties.append(v*cfg['spread']['weight'])
+  if 'spread' in cfg and day_counts:
+   # Range of active daily loads, not a sum over all pairs.
+   from teacher_objective100 import add_daily_range
+   penalties.append(add_daily_range(model,day_counts)*cfg['spread']['weight'])
