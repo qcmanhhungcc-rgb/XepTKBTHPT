@@ -1,3 +1,5 @@
-Xếp TKB THPT Alpha 1.0.0-alpha.1
+THỜI KHÓA BIỂU hTKB 1.0.0 – THPT
+Giải nén toàn bộ gói Portable trước khi chạy XepTKBTHPTAlpha.exe.
 Dữ liệu riêng: %LOCALAPPDATA%\XepTKBTHPT-alpha1
-Không dùng CSDL chính để thử nghiệm. Khôi phục từ bản sao nếu cần.
+Dừng ứng dụng và sao lưu trước khi nâng cấp. Không xóa thư mục dữ liệu khi gỡ cài đặt.
+Không cần cài Python hoặc Node.js; cần WebView2 tương thích.

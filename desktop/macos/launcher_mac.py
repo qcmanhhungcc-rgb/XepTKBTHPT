@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-VERSION = '1.0.0-rc.2'
+VERSION = '1.0.0'
 SERVICE = 'vn.xeptkb.thpt.macos.rc1'
 
 

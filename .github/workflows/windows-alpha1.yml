@@ -1,4 +1,4 @@
-name: Build Xep TKB THPT Alpha 3 Windows
+name: hTKB 1.0.0 - Build and verify
 on:
   push:
     branches:
@@ -42,7 +42,7 @@ jobs:
       - name: Smoke test packaged backend
         shell: pwsh
         run: |
-          Expand-Archive XepTKBTHPT_alpha3_Windows_x64.zip -DestinationPath smoke
+          Expand-Archive hTKB-1.0.0-Windows-x64-Portable.zip -DestinationPath smoke
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'tkb-smoke'
           $env:TKB_NO_BROWSER = '1'
           $exe = (Resolve-Path smoke/XepTKBTHPTAlpha/XepTKBTHPTAlpha.exe).Path
@@ -57,14 +57,14 @@ jobs:
                 $session = Get-Content (Join-Path $env:LOCALAPPDATA 'XepTKBTHPT-alpha1/desktop-session.json') -Raw | ConvertFrom-Json
                 $base = $session.url
                 $r = Invoke-RestMethod "$base/api/offline-identity" -TimeoutSec 2
-                if ($r.version -eq '1.0.0-rc.2' -and $r.service -eq 'vn.xeptkb.thpt.windows.alpha1') { $ready = $true; break }
+                if ($r.version -eq '1.0.0' -and $r.service -eq 'vn.xeptkb.thpt.windows.alpha1') { $ready = $true; break }
               } catch {}
               Start-Sleep -Seconds 1
             }
             if (-not $ready) { throw 'Backend not ready' }
             if ($base -eq 'http://127.0.0.1:8766') { throw 'Dynamic port fallback failed' }
             $v = Invoke-RestMethod $base/api/version
-            if ($v.version -ne '1.0.0-rc.2') { throw 'Version mismatch' }
+            if ($v.version -ne '1.0.0') { throw 'Version mismatch' }
             $null = Invoke-RestMethod $base/api/teachers
             $null = Invoke-WebRequest $base/ -UseBasicParsing
             python desktop/windows/smoke_ui.py $base
@@ -93,7 +93,7 @@ jobs:
         run: |
           choco install innosetup -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' }
-          Expand-Archive XepTKBTHPT_alpha3_Windows_x64.zip -DestinationPath setup_payload_alpha3
+          Expand-Archive hTKB-1.0.0-Windows-x64-Portable.zip -DestinationPath setup_payload_alpha3
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           & $iscc desktop/windows/setup.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
@@ -122,15 +122,21 @@ jobs:
           if ($p.ExitCode -ne 0 -or (Test-Path "$target/XepTKBTHPTAlpha.exe")) { throw 'Uninstall failed' }
           if (-not (Test-Path (Join-Path $data 'preserve-test.txt'))) { throw 'Data removed' }
           if ((Get-FileHash (Join-Path $data 'edu.sqlite3')).Hash -ne $before) { throw 'Database changed during uninstall' }
+      - name: Generate Windows checksums
+        run: python scripts/release_checksums.py release_alpha3/hTKB-1.0.0-Windows-x64-Setup.exe hTKB-1.0.0-Windows-x64-Portable.zip
       - uses: actions/upload-artifact@v5
         with:
-          name: XepTKBTHPT-alpha3-Setup-x64
-          path: release_alpha3/*.exe
+          name: hTKB-1.0.0-Windows-x64-Setup
+          path: |
+            release_alpha3/*.exe
+            release_alpha3/*.sha256
           if-no-files-found: error
       - uses: actions/upload-artifact@v5
         with:
-          name: XepTKBTHPT-alpha3-Portable-x64
-          path: XepTKBTHPT_alpha3_Windows_x64.zip
+          name: hTKB-1.0.0-Windows-x64-Portable
+          path: |
+            hTKB-1.0.0-Windows-x64-Portable.zip
+            hTKB-1.0.0-Windows-x64-Portable.zip.sha256
           if-no-files-found: error
 
   cross-platform-regression:
@@ -166,9 +172,14 @@ jobs:
       - name: Smoke test macOS DMG
         if: matrix.os == 'macos-15-intel'
         run: python desktop/macos/smoke_package.py
+      - name: Generate macOS checksum
+        if: matrix.os == 'macos-15-intel'
+        run: python scripts/release_checksums.py release_macos/hTKB-1.0.0-macOS-Intel.dmg
       - uses: actions/upload-artifact@v5
         if: matrix.os == 'macos-15-intel'
         with:
-          name: hTKB-rc2-macOS-Intel
-          path: release_macos/*.dmg
+          name: hTKB-1.0.0-macOS-Intel
+          path: |
+            release_macos/*.dmg
+            release_macos/*.sha256
           if-no-files-found: error

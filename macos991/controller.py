@@ -11,7 +11,7 @@ target = domain + "/" + label
 plist = state / (label + ".plist")
 db = None
 url = "http://127.0.0.1:8766"
-version = "1.0.0-rc.2"
+version = "1.0.0"
 def log(msg): print(time.strftime("%Y-%m-%d %H:%M:%S"), msg, flush=True)
 def ctl(*args):
     return subprocess.run(["/bin/launchctl", *args], capture_output=True, text=True)

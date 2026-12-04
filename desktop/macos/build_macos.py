@@ -36,7 +36,8 @@ def build():
         (payload/'Applications').symlink_to('/Applications')
         out = ROOT/'release_macos'
         out.mkdir(exist_ok=True)
-        target = out/f'hTKB-{VERSION}-macOS-{arch}.dmg'
+        label = 'Intel' if arch == 'x86_64' else 'AppleSilicon'
+        target = out/f'hTKB-{VERSION}-macOS-{label}.dmg'
         call(['hdiutil','create','-ov','-format','UDZO','-volname','hTKB','-srcfolder',str(payload),str(target)])
         print(target)
 

@@ -1,4 +1,4 @@
-﻿#define AppVersion "1.0.0-rc.2"
+﻿#define AppVersion "1.0.0"
 [Setup]
 AppId=XepTKBTHPTAlpha.Windows.Alpha1
 AppName=THỜI KHÓA BIỂU hTKB
@@ -11,7 +11,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 OutputDir=..\..\release_alpha3
-OutputBaseFilename=XepTKBTHPTAlpha_Setup_alpha3_x64
+OutputBaseFilename=hTKB-1.0.0-Windows-x64-Setup
 SetupIconFile=tkb.ico
 UninstallDisplayIcon={app}\XepTKBTHPTAlpha.exe
 Compression=lzma2
