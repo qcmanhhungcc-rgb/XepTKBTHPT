@@ -57,14 +57,14 @@ jobs:
                 $session = Get-Content (Join-Path $env:LOCALAPPDATA 'XepTKBTHPT-alpha1/desktop-session.json') -Raw | ConvertFrom-Json
                 $base = $session.url
                 $r = Invoke-RestMethod "$base/api/offline-identity" -TimeoutSec 2
-                if ($r.version -eq '1.0.0-rc.1' -and $r.service -eq 'vn.xeptkb.thpt.windows.alpha1') { $ready = $true; break }
+                if ($r.version -eq '1.0.0-rc.2' -and $r.service -eq 'vn.xeptkb.thpt.windows.alpha1') { $ready = $true; break }
               } catch {}
               Start-Sleep -Seconds 1
             }
             if (-not $ready) { throw 'Backend not ready' }
             if ($base -eq 'http://127.0.0.1:8766') { throw 'Dynamic port fallback failed' }
             $v = Invoke-RestMethod $base/api/version
-            if ($v.version -ne '1.0.0-rc.1') { throw 'Version mismatch' }
+            if ($v.version -ne '1.0.0-rc.2') { throw 'Version mismatch' }
             $null = Invoke-RestMethod $base/api/teachers
             $null = Invoke-WebRequest $base/ -UseBasicParsing
             python desktop/windows/smoke_ui.py $base
@@ -102,12 +102,12 @@ jobs:
         shell: pwsh
         run: |
           $target = Join-Path $env:RUNNER_TEMP 'tkb-installed'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'tkb-install-test-data'
+          $env:TKB_NO_BROWSER = '1'
           $setup = (Resolve-Path release_alpha3/*.exe).Path
           $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=$target") -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Installation failed' }
           if (-not (Test-Path "$target/XepTKBTHPTAlpha.exe")) { throw 'Missing installed EXE' }
-          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'tkb-install-test-data'
-          $env:TKB_NO_BROWSER = '1'
           $data = Join-Path $env:LOCALAPPDATA 'XepTKBTHPT-alpha1'
           New-Item -ItemType Directory -Force $data | Out-Null
           Set-Content (Join-Path $data 'preserve-test.txt') 'keep'
@@ -139,7 +139,7 @@ jobs:
       matrix:
         os: [macos-15-intel, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -169,6 +169,6 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: matrix.os == 'macos-15-intel'
         with:
-          name: hTKB-rc1-macOS-Intel
+          name: hTKB-rc2-macOS-Intel
           path: release_macos/*.dmg
           if-no-files-found: error
