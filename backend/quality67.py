@@ -98,7 +98,11 @@ def evaluate(c,pid,result):
  class_quality=class_report(groups['class'],subjects,advanced['details'],occupied,slots,selected is not None,result.get('session_scope'))
  from subject_quality506 import report as subject_report
  subject_quality=subject_report(subjects,aa,double,advanced['details'],result)
- return dict(subject_quality=subject_quality,class_quality=class_quality,teacher_quality=teacher_quality,reserve=reserve,position_cost=position_cost,advanced=advanced,scope=scope,expected=expected,actual=actual,issues=issues,teachers=ts,classes=cs,fixed_total=len(fixed),fixed_ok=sum((r['assignment_id'],r['slot_id']) in seen for r in fixed),criteria=[compact(ts),compact(cs),round(100*sum(preferences)/len(preferences),2) if preferences else None],pairs=sum(pairs.values()))
+ q=dict(subject_quality=subject_quality,class_quality=class_quality,teacher_quality=teacher_quality,reserve=reserve,position_cost=position_cost,advanced=advanced,scope=scope,expected=expected,actual=actual,issues=issues,teachers=ts,classes=cs,fixed_total=len(fixed),fixed_ok=sum((r['assignment_id'],r['slot_id']) in seen for r in fixed),criteria=[compact(ts),compact(cs),round(100*sum(preferences)/len(preferences),2) if preferences else None],pairs=sum(pairs.values()))
+
+ from quality_dashboard import summarize
+ q["dashboard"]=summarize(q,result.get("session_scope"))
+ return q
 
 def install(m):
  @m.app.get('/api/solver/quality/{rid}')
