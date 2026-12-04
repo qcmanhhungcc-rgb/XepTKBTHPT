@@ -2,7 +2,7 @@
 
 def explain(status):
     messages = {
-        'INFEASIBLE': ('proven_infeasible', 'CP-SAT xác nhận mô hình hiện tại vô nghiệm.', ['Kiểm tra tiết cố định, tiết cấm và yêu cầu bắt buộc.', 'Rà soát giới hạn giáo viên, lớp, môn và số tiết kép.']),
+        'INFEASIBLE': ('proven_infeasible', 'CP-SAT xác nhận mô hình hiện tại vô nghiệm. Chưa xác định được nhóm ràng buộc gây vô nghiệm nếu kiểm tra trước khi xếp không phát hiện xung đột.', ['Kiểm tra tiết cố định, tiết cấm và yêu cầu bắt buộc.', 'Rà soát giới hạn giáo viên, lớp, môn và số tiết kép.']),
         'UNKNOWN': ('undetermined', 'Chưa xác định được mô hình có nghiệm hay không.', ['Thử tăng giới hạn thời gian tìm kiếm.', 'Kiểm tra dữ liệu và phạm vi xếp.']),
         'MODEL_INVALID': ('invalid_model', 'Mô hình CP-SAT không hợp lệ.', ['Liên hệ quản trị phần mềm để kiểm tra mô hình.']),
         'CANCELLED': ('cancelled', 'Đã dừng lượt xếp; không kết luận vô nghiệm.', ['Bắt đầu lượt xếp mới khi cần.']),

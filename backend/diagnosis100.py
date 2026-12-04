@@ -37,6 +37,18 @@ LABELS = {'max_session':'tối đa tiết/buổi','min_session':'tối thiểu t
           'max_day':'tối đa tiết/ngày','max_sessions':'tối đa buổi/tuần','max_days':'tối đa ngày/tuần'}
 
 
+def minimal_conflict(slots, domains, demand, config):
+    """Deletion-minimal hard-rule conflict in the relaxed capacity model."""
+    core = {k:r for k,r in config.items() if k in LABELS and r.get('mode')=='hard'}
+    if teacher_capacity(slots, domains, demand, core):
+        return None
+    for key in list(core):
+        trial = {k:r for k,r in core.items() if k != key}
+        if not teacher_capacity(slots, domains, demand, trial):
+            core = trial
+    return core
+
+
 def teacher_issues(slots, aa, units, counts, domains, configs, names):
     by = defaultdict(list)
     for u, ids in enumerate(units):
@@ -52,9 +64,11 @@ def teacher_issues(slots, aa, units, counts, domains, configs, names):
         if teacher_capacity(slots, union, demand, cfg):
             continue
         fixes = [LABELS[k] for k in cfg if teacher_capacity(slots, union, demand, {j:r for j,r in cfg.items() if j!=k})]
-        rules = ', '.join(f'{LABELS[k]} = {r["value"]}' for k,r in cfg.items())
+        core = minimal_conflict(slots, union, demand, cfg)
+        rules = ', '.join(f'{LABELS[k]} = {r["value"]}' for k,r in core.items())
+        evidence = ('Nhóm giới hạn xung đột tối giản trong kiểm tra sức chứa: '+rules if core else 'Ngay cả khi bỏ các giới hạn tải dạy, vị trí khả dụng vẫn không đủ.')
         hint = ('Thử rà soát '+', '.join(fixes)+'; bỏ riêng giới hạn này vượt qua kiểm tra sức chứa, chưa đảm bảo toàn trường có nghiệm.' if fixes else 'Rà soát kết hợp các giới hạn và mở thêm vị trí khả dụng.')
-        issues.append(f'Giáo viên {names.get(tid,tid)}: cần {demand[0]} tiết sáng, {demand[1]} tiết chiều; không thể phân bố trong {len(union)} vị trí khả dụng với giới hạn bắt buộc ({rules}). {hint}')
+        issues.append(f'Giáo viên {names.get(tid,tid)}: cần {demand[0]} tiết sáng, {demand[1]} tiết chiều; không thể phân bố trong {len(union)} vị trí khả dụng với cấu hình hiện tại. {evidence}. {hint}')
     return issues
 
 

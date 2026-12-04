@@ -35,3 +35,17 @@ class CapacityTests(unittest.TestCase):
         names={'classes':{1:'10A1'},'subjects':{2:'Toán'}}
         self.assertIn('10A1',subject_issues(*args,{},names)[0])
         self.assertEqual(subject_issues(*args,{2:1},names),[])
+
+    def test_minimal_conflict(self):
+        from diagnosis100 import minimal_conflict
+        cfg={k:dict(mode='hard',value=v) for k,v in dict(max_session=4,max_days=1,max_day=20).items()}
+        core=minimal_conflict(self.slots,set(self.slots),(5,0),cfg)
+        self.assertEqual(set(core),{'max_session','max_days'})
+        for k in core:
+            self.assertTrue(teacher_capacity(self.slots,set(self.slots),(5,0),{j:r for j,r in core.items() if j!=k}))
+    def test_conflict_empty(self):
+        from diagnosis100 import minimal_conflict
+        self.assertEqual(minimal_conflict(self.slots,set(),(1,0),{}),{})
+    def test_conflict_feasible(self):
+        from diagnosis100 import minimal_conflict
+        self.assertIsNone(minimal_conflict(self.slots,set(self.slots),(1,0),{}))
