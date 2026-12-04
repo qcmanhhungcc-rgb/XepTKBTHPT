@@ -1,5 +1,6 @@
 import io,json,re
 from collections import defaultdict
+from timetable_display import homerooms,matrix_borders
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
@@ -42,7 +43,8 @@ def build(c,pid,rid,view='classes',entity=0,group=0,session='all',activity='all'
    rows.append(dict(class_id=cl['id'],day=a['day'],session=a['session'],period=a['period'],subject=a['activity_name'],teacher='',activity_color=a['color']))
  field='class_id' if view=='classes' else 'teacher_id'; ids=sorted({r[field] for r in rows},key=lambda i:maps[view][i]['name'])
  if not rows: warnings.append('Không có tiết phù hợp bộ lọc.')
- sessions=['Sáng','Chiều'] if session=='all' else [session]; available={'morning':['Sáng'],'afternoon':['Chiều']}.get(d.get('session_scope'),['Sáng','Chiều']); sessions=[b for b in sessions if b in available]; periods=lambda b: range(1,4 if b=='Chiều' and d.get('afternoon_unit')=='block3' else 6); days=sorted({s['day'] for s in maps['slots'].values() if s['term_id']==p['term_id'] and s['activity']!='Không sử dụng' and s['session'] in sessions}); positions=[(d,b,n) for d in days for b in sessions for n in periods(b)]
+ sessions=['Sáng','Chiều'] if session=='all' else [session]; available={'morning':['Sáng'],'afternoon':['Chiều']}.get(d.get('session_scope'),['Sáng','Chiều']); sessions=[b for b in sessions if b in available]; periods=lambda b: range(1,6); days=sorted({s['day'] for s in maps['slots'].values() if s['term_id']==p['term_id'] and s['activity']!='Không sử dụng' and s['session'] in sessions}); positions=[(d,b,n) for d in days for b in sessions for n in periods(b)]
+ cn=homerooms(c,pid) if view=='classes' and layout!='vnedu' else {}
  tables=[]
  def cell(rr):
   if view=='teachers':
@@ -60,7 +62,7 @@ def build(c,pid,rid,view='classes',entity=0,group=0,session='all',activity='all'
  elif layout=='vnedu':
   tables=[dict(name='Dữ liệu vnEdu tham khảo',headers=['Lớp','Thứ','Buổi','Tiết','Môn học','Giáo viên'],rows=[[r['class_name'],r['day'],r['session'],r['period'],r['vnedu'],r['teacher_full']] for r in sorted(rows,key=lambda r:(r['class_name'],r['day'],r['session'],r['period']))])]
  else:
-  tables=[dict(name='Toàn trường' if not entity else maps[view][entity]['name'],headers=['Thứ','Buổi','Tiết']+[maps[view][i]['name'] for i in ids],rows=[[('CN' if d==8 else 'T'+str(d)),b,n]+[cell(idx[i,d,b,n]) for i in ids] for d,b,n in positions])]
+  tables=[dict(name='Toàn trường' if not entity else maps[view][entity]['name'],headers=['Thứ','Buổi','Tiết']+[maps[view][i]['name']+('\n('+cn[i]+')' if i in cn else '') for i in ids],rows=[[('CN' if d==8 else 'T'+str(d)),b,n]+[cell(idx[i,d,b,n]) for i in ids] for d,b,n in positions])]
  if view=='classes' and layout!='vnedu':
   for j,t in enumerate(tables):
    colors={}
@@ -93,6 +95,7 @@ def workbook(data):
     if re.fullmatch(r'#[0-9a-fA-F]{6}',color): cell.fill=PatternFill('solid',fgColor=color[1:])
    s.row_dimensions[row[0].row].height=30 if row[0].row>3 else 24
   for k in range(1,n+1): s.column_dimensions[get_column_letter(k)].width=18 if k>3 else 14
+  if t['headers'][:3]==['Thứ','Buổi','Tiết']:matrix_borders(s,4,3)
   s.freeze_panes='B4'; s.print_title_rows='1:3'; s.sheet_properties.pageSetUpPr.fitToPage=True; s.page_setup.orientation='landscape'; s.page_setup.paperSize=s.PAPERSIZE_A4; s.page_setup.fitToWidth=1; s.page_setup.fitToHeight=0
  if not w.worksheets: w.create_sheet('Không có dữ liệu')
  if data['warnings']:

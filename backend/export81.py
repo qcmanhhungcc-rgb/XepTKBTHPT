@@ -10,6 +10,7 @@ from openpyxl.styles import Font,Alignment,PatternFill,Border,Side
 from openpyxl.utils import get_column_letter
 from export80 import build
 from export84 import settings,apply
+from timetable_display import homerooms,matrix_borders
 
 OPTIONS={'pcgd','lop_s','lop_c','lop_sc','gv_s','gv_c','gv_sc','to_s','to_c','to_sc','vnedu','stats','groups'}
 ALIASES={'Toán':'Toán học','Văn':'Ngữ văn','Lý':'Vật lí','Lí':'Vật lí','Hóa':'Hóa học','Hoá':'Hóa học','Sinh':'Sinh học','Tin':'Tin học','Sử':'Lịch sử','Địa':'Địa lí','NN':'Ngoại ngữ','Anh':'Ngoại ngữ','GDTC':'Giáo dục thể chất','GDQP':'Giáo dục quốc phòng và an ninh','KTPL':'Giáo dục kinh tế và pháp luật','GDKT&PL':'Giáo dục kinh tế và pháp luật','HĐTN':'Hoạt động trải nghiệm, hướng nghiệp','GDĐP':'Giáo dục địa phương'}
@@ -87,19 +88,20 @@ def generate(c,pid,rid,selected,title='',effective='',teacher_ids='',standalone=
     if a['class_id'] in classes and a['subject_id'] in subjects:grouped[subshort(subjects[a['subject_id']])+(' [Ngoài KH]' if a['id'] not in effective_assignments else '')].add(classes[a['class_id']]['name'])
    s.append([i,teachers[ti]['name'],teachers[ti].get('position'),' , '.join(classes[x]['name'] for x in cids if classes[x].get('teacher_id')==ti),' + '.join(k+' ('+', '.join(sorted(v))+')' for k,v in grouped.items()),sum(a['periods']*(3 if a['session']=='Chiều' else 1) for a in effective_assignments.values() if a['teacher_id']==ti)])
   style(s,5,[7,27,18,14,85,12]);s.freeze_panes='C6'; apply_sample(s,'PCGD')
+ cn=homerooms(c,pid)
  def matrix(kind,ids,suffix,dep=''):
-  s=sheet('TKB_'+kind.upper()+'_'+suffix.upper()+('_'+dep if dep else ''));heading(s,2+len(ids),'THỜI KHÓA BIỂU – '+{'s':'BUỔI SÁNG','c':'BUỔI CHIỀU','sc':'SÁNG VÀ CHIỀU'}[suffix]);s.append(['THỨ','TIẾT']+[(classes[i]['name']+('\n('+short(teachers[classes[i]['teacher_id']])+')' if classes[i].get('teacher_id') in teachers else '')) if kind=='lop' else short(teachers[i]) for i in ids]);
+  s=sheet('TKB_'+kind.upper()+'_'+suffix.upper()+('_'+dep if dep else ''));heading(s,2+len(ids),'THỜI KHÓA BIỂU – '+{'s':'BUỔI SÁNG','c':'BUỔI CHIỀU','sc':'SÁNG VÀ CHIỀU'}[suffix]);s.append(['THỨ','TIẾT']+[(classes[i]['name']+('\n('+cn[i]+')' if i in cn else '')) if kind=='lop' else short(teachers[i]) for i in ids]);
   for d in days:
    start=s.max_row+1
    for b in (['Sáng','Chiều'] if suffix=='sc' else ['Sáng' if suffix=='s' else 'Chiều']):
-    for n in range(1,4 if b=='Chiều' and run.get('afternoon_unit')=='block3' else 6):s.append([d if s.max_row+1==start else None,('S' if b=='Sáng' else 'C')+str(n) if suffix=='sc' else n]+['\n'.join(dict.fromkeys(idx[kind,i,d,b,n])) for i in ids])
+    for n in range(1,6):s.append([d if s.max_row+1==start else None,('S' if b=='Sáng' else 'C')+str(n) if suffix=='sc' else n]+['\n'.join(dict.fromkeys(idx[kind,i,d,b,n])) for i in ids])
    s.merge_cells(start_row=start,start_column=1,end_row=s.max_row,end_column=1)
   style(s,5,[8,8]+[17]*len(ids)); apply_sample(s,'TKB')
   if kind=='lop':
    row=6
    for d in days:
     for b in (['Sáng','Chiều'] if suffix=='sc' else ['Sáng' if suffix=='s' else 'Chiều']):
-     for n in range(1,4 if b=='Chiều' and run.get('afternoon_unit')=='block3' else 6):
+     for n in range(1,6):
       for col,i in enumerate(ids,3):
        color=activity_colors.get((kind,i,d,b,n),'') or ''
        if re.fullmatch(r'#[0-9a-fA-F]{6}',color): s.cell(row,col).fill=PatternFill('solid',fgColor=color[1:])
@@ -131,7 +133,10 @@ def generate(c,pid,rid,selected,title='',effective='',teacher_ids='',standalone=
   for v in dict.fromkeys(warnings):s.append([v])
   s.column_dimensions['A'].width=110
  if not w.worksheets:raise HTTPException(422,'Không có sheet để xuất')
- apply(w,presentation or {});out=io.BytesIO();w.save(out);out.seek(0);return out
+ apply(w,presentation or {});
+ for sh in w:
+  if sh.title.startswith(('TKB_LOP_','TKB_GV_')):matrix_borders(sh,6,2,(presentation or {}).get('border','thin'))
+ out=io.BytesIO();w.save(out);out.seek(0);return out
 
 def install(m):
  @m.app.get('/api/output-bundle/{pid}/{rid}')
