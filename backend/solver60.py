@@ -71,7 +71,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  occupied={(r['class_id'],r['slot_id']) for r in c.execute('SELECT * FROM class_activities WHERE project_id=?',(pid,))}
  from preflight301 import build_units, check_units
  units,unit_counts=build_units(c,term,aa,session_scope,selected)
- problems=check_units(c,pid,aa,units,unit_counts,slots,rules,occupied,selected,session)
+ problems=check_units(c,pid,aa,units,unit_counts,slots,rules,occupied,selected,session,solver_diagnostics=True)
  if selected is None:
   from constraint_catalog502 import audit_position
   problems.extend(message for level,message in audit_position(rules,set(slots)) if level=='Lỗi')

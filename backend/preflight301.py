@@ -39,7 +39,7 @@ def maximum_matching(domains):
     return sum(visit(i, set()) for i in range(len(domains)))
 
 
-def check_units(c,pid,aa,units,counts,slots,rules,occupied,selected=None,session=None):
+def check_units(c,pid,aa,units,counts,slots,rules,occupied,selected=None,session=None,solver_diagnostics=False):
     names = {t:{r['id']:r['name'] for r in c.execute('SELECT id,name FROM '+t)} for t in ('teachers','classes','rooms','subjects')}
     kinds = [('teachers','teacher_id'),('classes','class_id'),('rooms','room_id'),('subjects','subject_id')]
     tables = {'teachers':'teacher_rules','classes':'class_rules','rooms':'room_rules','subjects':'subject_rules'}
@@ -99,4 +99,13 @@ def check_units(c,pid,aa,units,counts,slots,rules,occupied,selected=None,session
             if selected is not None and (key not in resources or t!='classes'): continue
             if session and c.execute('SELECT 1 FROM slots WHERE id=? AND session<>?',(sid,session)).fetchone(): continue
             if not any(sid in domains[u] for u in resources[key]): errors.append(f'{labels[t]} {names[t].get(r["target_id"],str(r["target_id"]))}: không có phân công phù hợp vị trí bắt buộc {sid}')
+    if solver_diagnostics:
+        from diagnosis100 import subject_issues
+        doubles = {r['subject_id']:r['pairs'] for r in c.execute('SELECT * FROM double_period_rules WHERE project_id=? AND enabled=1',(pid,))}
+        errors.extend(subject_issues(slots, aa, units, counts, domains, doubles, names))
+    if selected is None:
+        from diagnosis100 import teacher_issues
+        import json
+        configs = {r[0]:json.loads(r[1]) for r in c.execute("SELECT teacher_id,config FROM teacher_limits WHERE project_id=?",(pid,))} if c.execute("SELECT 1 FROM sqlite_master WHERE name='teacher_limits'").fetchone() else {}
+        errors.extend(teacher_issues(slots, aa, units, counts, domains, configs, names['teachers']))
     return list(dict.fromkeys(errors))
