@@ -75,6 +75,22 @@ def install(m):
     else: save(c,mode,dict(keys,code=uid(),name='KH' if mode=='plans' else 'PC',periods=n))
    return {'count':len(cells)}
   return transaction(work)
+ @app.post('/api/advanced/reset-teaching')
+ def reset_teaching(d:dict):
+  from timeframe import backup
+  term=d.get('term_id');mode=d.get('mode')
+  if type(term)!=int or mode not in ('plans','assignments') or d.get('confirm')!='XOA TAT CA':fail('Cần xác nhận xóa toàn bộ học kỳ')
+  with m.db() as c:
+   if not c.execute('SELECT 1 FROM terms WHERE id=?',(term,)).fetchone():fail('Học kỳ không tồn tại')
+  path=backup(m)
+  def work(c):
+   ids='SELECT a.id FROM assignments a JOIN plans p ON p.id=a.plan_id WHERE p.term_id=?'
+   fixed=c.execute('DELETE FROM fixed_lessons WHERE assignment_id IN ('+ids+')',(term,)).rowcount
+   groups=c.execute('DELETE FROM afternoon_groups WHERE term_id=?',(term,)).rowcount
+   assignments=c.execute('DELETE FROM assignments WHERE plan_id IN (SELECT id FROM plans WHERE term_id=?)',(term,)).rowcount
+   plans=c.execute('UPDATE plans SET periods=0 WHERE term_id=? AND periods<>0',(term,)).rowcount if mode=='plans' else 0
+   return dict(plans=plans,assignments=assignments,fixed=fixed,groups=groups,backup=path)
+  return transaction(work)
  @app.post('/api/advanced/import')
  async def excel(table:str=Form(...),mapping:str=Form(...),sheet:str=Form(''),file:UploadFile=File(...)):
   fs=m.fields(table); raw=await file.read(5000001)

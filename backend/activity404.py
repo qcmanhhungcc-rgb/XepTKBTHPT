@@ -59,7 +59,7 @@ class ExclusiveMiddleware:
     async def __call__(self, scope, receive, send):
         if scope['type'] != 'http':
             return await self.app(scope, receive, send)
-        restore = scope['method'] == 'POST' and scope['path'].rstrip('/') == '/api/backup97/restore'
+        restore = scope['method'] == 'POST' and scope['path'].rstrip('/') in ('/api/backup97/restore', '/api/advanced/reset-teaching')
         if not self.gate.enter(restore):
             return await JSONResponse({'detail': 'Đang xếp TKB hoặc có thao tác dữ liệu. Hãy chờ hoàn tất rồi thử lại.'}, status_code=409)(scope, receive, send)
         try:
