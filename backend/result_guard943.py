@@ -7,7 +7,9 @@ def validate(c,pid,result):
     scope=result.get('class_ids')
     aa={r['id']:r for r in c.execute('SELECT a.*,p.class_id,p.subject_id,p.session,p.activity FROM assignments a JOIN plans p ON p.id=a.plan_id WHERE p.term_id=?',(term,)) if scope is None or r['class_id'] in scope}
     session={'morning':'Sáng','afternoon':'Chiều'}.get(result.get('session_scope'))
-    if session: aa={i:a for i,a in aa.items() if a['session']==session}
+    if session: aa={i:a for i,a in aa.items() if a['session'] in (session,'Cả hai')}
+    from afternoon955 import effective_rows
+    aa={a['id']:a for a in effective_rows(c,term,aa.values()) if a['periods']>0}
     if result.get('afternoon_unit')=='block3':
         from afternoon955 import expanded
         aa={i:expanded(a) for i,a in aa.items()}
@@ -33,7 +35,7 @@ def validate(c,pid,result):
         for key,entries in blocks.items():
             if sorted(n for n,i in entries)!=[1,2,3] or len({i for n,i in entries})!=1: errors.append(f"Cụm chiều không hợp lệ: {key}")
     for i,a in aa.items():
-        if counts[i]!=a['periods']: errors.append(f'Phân công {i}: thiếu/thừa tiết')
+        if counts[i]!=a['periods']: errors.append(f"Phân công {i}: thiếu/thừa tiết (đã xếp {counts[i]}/{a['periods']})")
     for f in c.execute('SELECT * FROM fixed_lessons WHERE project_id=?',(pid,)):
         if (scope is not None or session) and f['assignment_id'] not in aa: continue
         if session and slots.get(f['slot_id']) and slots[f['slot_id']]['session']!=session: continue
