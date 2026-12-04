@@ -33,3 +33,26 @@ class PreflightTest(unittest.TestCase):
         self.c.execute("INSERT INTO fixed_lessons VALUES(1,1,1,'A')")
         self.rules['teacher_rules'].append(dict(target_id=1,slot_id=1,kind='Cấm tiết'))
         self.assertTrue(any('Tiết cố định' in x for x in self.check({1:self.row(1)},[[1]],[1],self.slots())))
+    def test_fixed_activity_reason(self):
+        self.c.execute("INSERT INTO fixed_lessons VALUES(1,1,1,'A')")
+        issues=check_units(self.c,1,{1:self.row(1)},[[1]],[1],self.slots(),self.rules,{(1,1)})
+        self.assertTrue(any('hoạt động ngoài giờ dạy chiếm chỗ' in x for x in issues))
+    def test_fixed_room_reason(self):
+        self.c.execute("INSERT INTO fixed_lessons VALUES(1,1,1,'A')")
+        a=self.row(1); a['room_id']=1
+        self.rules['room_rules'].append(dict(target_id=1,slot_id=1,kind='Cấm tiết'))
+        self.assertTrue(any('Phòng rooms: Cấm tiết' in x for x in self.check({1:a},[[1]],[1],self.slots())))
+    def test_fixed_conflict_detail(self):
+        self.c.executemany('INSERT INTO fixed_lessons VALUES(1,?,1,?)',[(1,'A'),(2,'B')])
+        issues=self.check({1:self.row(1),2:self.row(2)},[[1],[2]],[1,1],self.slots())
+        self.assertTrue(any('Thứ 2, Sáng, tiết 1' in x and 'subjects' in x for x in issues))
+    def test_pair_bound(self):
+        from conflict3b import pair_issues
+        args=(self.slots(),{1:self.row(1)},[[1]],[2])
+        names={'classes':{1:'10A1'},'subjects':{1:'Toán'}}
+        self.assertTrue(pair_issues(*args,{0:{1,3}},{1:1},names))
+        self.assertFalse(pair_issues(*args,{0:{1,2}},{1:1},names))
+    def test_pair_cannot_join_units(self):
+        from conflict3b import pair_issues
+        a=self.row(1)
+        self.assertTrue(pair_issues(self.slots(),{1:a,2:dict(a,id=2)},[[1],[2]],[1,1],{0:{1},1:{2}},{1:1},{'classes':{},'subjects':{}}))
