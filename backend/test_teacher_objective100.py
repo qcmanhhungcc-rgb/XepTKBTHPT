@@ -36,3 +36,31 @@ class TeacherObjectiveTests(unittest.TestCase):
             v=add_daily_range(m,pairs); solver=cp_model.CpSolver()
             self.assertIn(solver.Solve(m),(cp_model.OPTIMAL,cp_model.FEASIBLE))
             self.assertEqual(solver.Value(v),daily_range(loads))
+
+    def test_balance_order(self):
+        from teacher_objective100 import daily_balance
+        a,b,c = [2,5,3,5,5,3],[2,4,4,4,5,4],[3,4,4,4,4,4]
+        self.assertGreater(daily_balance(a),daily_balance(b))
+        self.assertGreater(daily_balance(b),daily_balance(c))
+        self.assertEqual(daily_balance([0,4,4,0]),0)
+
+    def test_overload_config(self):
+        cfg={'avoid_overload':{'mode':'soft','weight':85,'value':4}}
+        validate_limits(cfg,LIMITS,SOFT)
+        for mode,value in [('hard',4),('soft',0),('soft',11)]:
+            with self.assertRaises(HTTPException):
+                validate_limits({'avoid_overload':{'mode':mode,'weight':85,'value':value}},LIMITS,SOFT)
+
+    def test_cp_balance(self):
+        try:
+            from ortools.sat.python import cp_model
+        except ImportError:
+            self.skipTest('OR-Tools unavailable')
+        from teacher_objective100 import daily_balance, add_daily_balance
+        for loads in ([0,0],[0,3,4,4],[5,0],[2,5,3,5,5,3],[2,4,4,4,5,4]):
+            m=cp_model.CpModel(); pairs=[]
+            for n in loads:
+                on=m.NewBoolVar('on'); m.Add(on==int(n>0)); pairs.append((on,n))
+            v=add_daily_balance(m,pairs); solver=cp_model.CpSolver()
+            self.assertIn(solver.Solve(m),(cp_model.OPTIMAL,cp_model.FEASIBLE))
+            self.assertEqual(solver.Value(v),daily_balance(loads))

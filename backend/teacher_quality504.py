@@ -1,5 +1,6 @@
 """Descriptive teacher workload metrics, independent of CP-SAT."""
 from collections import Counter
+from teacher_objective100 import daily_balance, daily_range
 
 
 def describe(sessions):
@@ -24,7 +25,9 @@ def describe(sessions):
                 max_consecutive=longest, max_daily_load=max(days.values(), default=0),
                 max_session_load=max(map(len, sessions.values()), default=0),
                 dual_session_days=sum(n > 1 for n in day_sessions.values()),
-                daily_load=dict(sorted(days.items())))
+                daily_load=dict(sorted(days.items())),
+                daily_range=daily_range(days.values()), daily_balance=daily_balance(days.values()),
+                sessions_over_four=sum(len(p)>4 for p in sessions.values()))
 
 
 def report(groups, details, partial=False, session_scope=None):
