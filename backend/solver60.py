@@ -86,6 +86,8 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  profile=load_profile(c,pid)
  model_started=time.monotonic()
  model=cp_model.CpModel(); x={}; resources=defaultdict(list); penalties=[]; pairs=defaultdict(list); buckets=defaultdict(list)
+ from conflict3c import mark, analyze
+ conflict_groups=[]
  double={(r["subject_id"]):r["pairs"] for r in c.execute("SELECT * FROM double_period_rules WHERE project_id=? AND enabled=1",(pid,))}
  def targets(ids):
   return {(t,aa[i][k]) for i in ids for t,k in [('teacher_rules','teacher_id'),('class_rules','class_id'),('subject_rules','subject_id'),('room_rules','room_id')] if aa[i][k] is not None}
@@ -115,13 +117,18 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
    for t,k in ts:
     for r in preferences[t,k,s]:
      penalties.append(v*(r['weight'] or 1)*profile['weights']['position']*100*(1 if r['kind']=='Hạn chế tiết' else -1))
+  start=len(model.Proto().constraints)
   model.Add(sum(x[u,s] for s in valid)==unit_counts[u])
+  mark(model,conflict_groups,start,"Đủ tiết phân công: "+str(a["code"]))
   for i in ids:
    for sid in valid:
     slot=slots[sid]; key=(aa[i]['class_id'],a['subject_id'],slot['day'],slot['session'])
     buckets[key].append((slot['period'],x[u,sid],u,a['activity']))
  for (t,k,s),vs in resources.items():
-  if t!='subject_rules': model.Add(sum(vs)<=1)
+  if t!='subject_rules':
+   start=len(model.Proto().constraints)
+   model.Add(sum(vs)<=1)
+   mark(model,conflict_groups,start,f'Không trùng {t} #{k}, vị trí #{s}')
  for key, entries in buckets.items():
   cl,subject,day,bucket_session=key
   if bucket_session=='Chiều': continue
@@ -155,9 +162,13 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   if f['assignment_id'] not in aa: continue
   vs=[x[u,f['slot_id']] for u in index[f['assignment_id']] if (u,f['slot_id']) in x]
   if not vs: raise HTTPException(422,'Tiết cố định không hợp lệ: '+f['name'])
+  start=len(model.Proto().constraints)
   model.Add(sum(vs)==1)
+  mark(model,conflict_groups,start,"Tiết cố định: "+str(f["name"]))
  for cl,subject in {(a['class_id'],a['subject_id']) for a in aa.values() if a['activity']=='Chính khóa' and a['session']!='Chiều'}:
+  start=len(model.Proto().constraints)
   model.Add(sum(pairs[cl,subject])==double.get(subject,0))
+  mark(model,conflict_groups,start,f"Số cặp tiết kép: lớp #{cl}, môn #{subject}")
  import teacher_limits
  if selected is None:
   totals=Counter()
@@ -173,13 +184,21 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
     if n<minimum or minimum>maximum or (buoi=='Chiều' and maximum<3):
      name=c.execute('SELECT name FROM teachers WHERE id=?',(tid,)).fetchone()[0]
      raise HTTPException(422,f'{name}: {n} tiết {buoi}, không đáp ứng giới hạn {minimum}–{maximum} tiết/buổi và cụm chiều 3 tiết')
+ start=len(model.Proto().constraints)
  teacher_limits.apply(model,c,pid,slots,resources,penalties,{a['teacher_id'] for a in aa.values()},selected is not None)
+ mark(model,conflict_groups,start,"Khối mô hình giới hạn giáo viên")
  import class_limits
+ start=len(model.Proto().constraints)
  class_limits.apply(model,c,pid,slots,resources,penalties,{a['class_id'] for a in aa.values()},False,occupied)
+ mark(model,conflict_groups,start,"Khối mô hình giới hạn lớp")
  import subject_limits
+ start=len(model.Proto().constraints)
  subject_limits.apply(model,c,pid,slots,x,units,aa,penalties)
+ mark(model,conflict_groups,start,"Khối mô hình giới hạn môn")
  import reserve946
+ start=len(model.Proto().constraints)
  reserve946.apply(model,c,pid,slots,resources,penalties,selected is not None)
+ mark(model,conflict_groups,start,"Dự phòng")
  hint_count=0
  if hint_id:
   old=c.execute('SELECT result FROM solver_runs WHERE id=? AND project_id=?',(hint_id,pid)).fetchone() if c.execute("SELECT 1 FROM sqlite_master WHERE name='solver_runs'").fetchone() else None
@@ -220,6 +239,20 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  search_seconds=time.monotonic()-search_started
  result={'afternoon_unit':'block3','session_scope':session_scope,'status':solver.StatusName(status),'seconds':solver.WallTime(),'rows':[], 'warnings':errors, 'optimization_profile':profile,'performance':{'build_seconds':build_seconds,'preflight_seconds':preflight_seconds,'model_seconds':model_seconds,'search_elapsed_seconds':search_seconds,'workers':workers,'variables':len({v.Index() for v in x.values()}),'candidate_positions':len(x),'model_variables':len(model.Proto().variables),'model_constraints':len(model.Proto().constraints),'hints':hint_count,'keep':keep,'stopped':bool(job and job['stop'].is_set())}, 'class_ids':sorted(selected) if selected is not None else None}
  result['performance'].update(metrics.report())
+ if status==cp_model.INFEASIBLE and not (job and job['stop'].is_set()):
+  from diagnosis503 import explain
+  report=explain('INFEASIBLE')
+  try:
+   core=analyze(model,conflict_groups,job['stop'] if job else None)
+   report['conflict_core']=core
+   if core['groups']:
+    report['actions'].append('Nhóm xung đột đủ để chứng minh vô nghiệm (không nhất thiết tối giản):')
+    report['actions'].extend(core['groups'][:30])
+   else:
+    report['actions'].append('Chưa xác định được nhóm xung đột trong phạm vi phân tích.')
+  except Exception:
+   report['actions'].append('Không thực hiện được phân tích CP-SAT bổ sung.')
+  result['diagnosis']=report
  result_started=time.monotonic()
  if status in (cp_model.OPTIMAL,cp_model.FEASIBLE):
   for (u,s),v in x.items():
@@ -272,7 +305,7 @@ def execute_snapshot(m, pid, seconds, ids=None, workers=4, hint_id=None, keep=Fa
   if not result.get('run_id'):
    from diagnosis503 import explain
    diagnosis=explain(result.get('status'))
-   if diagnosis: result['diagnosis']=diagnosis
+   if diagnosis: result.setdefault('diagnosis',diagnosis)
    return result
   live.execute('BEGIN IMMEDIATE')
   if live.execute('PRAGMA data_version').fetchone()[0]!=version:
