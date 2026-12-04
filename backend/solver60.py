@@ -87,6 +87,8 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  model_started=time.monotonic()
  model=cp_model.CpModel(); x={}; resources=defaultdict(list); penalties=[]; pairs=defaultdict(list); buckets=defaultdict(list)
  from conflict3c import mark, analyze
+ from conflict_report import names, entity, resource_label
+ catalog=names(c)
  conflict_groups=[]
  double={(r["subject_id"]):r["pairs"] for r in c.execute("SELECT * FROM double_period_rules WHERE project_id=? AND enabled=1",(pid,))}
  def targets(ids):
@@ -119,7 +121,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
      penalties.append(v*(r['weight'] or 1)*profile['weights']['position']*100*(1 if r['kind']=='Hạn chế tiết' else -1))
   start=len(model.Proto().constraints)
   model.Add(sum(x[u,s] for s in valid)==unit_counts[u])
-  mark(model,conflict_groups,start,"Đủ tiết phân công: "+str(a["code"]))
+  mark(model,conflict_groups,start,"Đủ tiết phân công: "+"; ".join(f"{entity(catalog,'classes',aa[i]['class_id'])} – {entity(catalog,'subjects',aa[i]['subject_id'])} – {entity(catalog,'teachers',aa[i]['teacher_id'])}" for i in ids))
   for i in ids:
    for sid in valid:
     slot=slots[sid]; key=(aa[i]['class_id'],a['subject_id'],slot['day'],slot['session'])
@@ -128,7 +130,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   if t!='subject_rules':
    start=len(model.Proto().constraints)
    model.Add(sum(vs)<=1)
-   mark(model,conflict_groups,start,f'Không trùng {t} #{k}, vị trí #{s}')
+   mark(model,conflict_groups,start,resource_label(catalog,slots,t,k,s))
  for key, entries in buckets.items():
   cl,subject,day,bucket_session=key
   if bucket_session=='Chiều': continue
@@ -168,7 +170,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  for cl,subject in {(a['class_id'],a['subject_id']) for a in aa.values() if a['activity']=='Chính khóa' and a['session']!='Chiều'}:
   start=len(model.Proto().constraints)
   model.Add(sum(pairs[cl,subject])==double.get(subject,0))
-  mark(model,conflict_groups,start,f"Số cặp tiết kép: lớp #{cl}, môn #{subject}")
+  mark(model,conflict_groups,start,f"Số cặp tiết kép: lớp {entity(catalog,'classes',cl)}, môn {entity(catalog,'subjects',subject)}")
  import teacher_limits
  if selected is None:
   totals=Counter()
@@ -246,8 +248,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
    core=analyze(model,conflict_groups,job['stop'] if job else None)
    report['conflict_core']=core
    if core['groups']:
-    report['actions'].append('Nhóm xung đột đủ để chứng minh vô nghiệm (không nhất thiết tối giản):')
-    report['actions'].extend(core['groups'][:30])
+    report['message']='CP-SAT xác nhận mô hình vô nghiệm. Đã xác định nhóm ràng buộc liên quan.'
    else:
     report['actions'].append('Chưa xác định được nhóm xung đột trong phạm vi phân tích.')
   except Exception:

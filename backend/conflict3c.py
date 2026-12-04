@@ -39,14 +39,44 @@ def analyze(model, groups, stop=None, seconds=10):
             if stop.is_set():
                 solver.StopSearch()
                 return
-    if stop is not None:
-        threading.Thread(target=watch, daemon=True).start()
+    watcher = threading.Thread(target=watch, daemon=True) if stop is not None else None
+    if watcher: watcher.start()
     try:
         status = solver.Solve(clone)
     finally:
         done.set()
+        if watcher: watcher.join()
     if stop is not None and stop.is_set():
         return {'status': 'cancelled', 'groups': []}
     core = solver.SufficientAssumptionsForInfeasibility() if status == cp_model.INFEASIBLE else []
+    # Keep a proven core if the shared time budget expires. Omitted assumptions
+    # are free, so an infeasible trial proves the smaller set is sufficient.
+    core = list(core)
+    minimal = bool(core)
+    for index in list(core):
+        remaining = seconds - (time.monotonic()-started)
+        if remaining <= 0 or (stop is not None and stop.is_set()):
+            minimal = False
+            break
+        trial = [i for i in core if i != index]
+        clone.ClearAssumptions()
+        for i in trial:
+            clone.AddAssumption(clone.GetBoolVarFromProtoIndex(i))
+        solver.parameters.max_time_in_seconds = remaining
+        done.clear()
+        watcher = threading.Thread(target=watch, daemon=True) if stop is not None else None
+        if watcher: watcher.start()
+        try:
+            outcome = solver.Solve(clone)
+        finally:
+            done.set()
+            if watcher: watcher.join()
+        if outcome == cp_model.INFEASIBLE:
+            core = trial
+        elif outcome not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
+            minimal = False
+            break
+    if stop is not None and stop.is_set():
+        return {'status': 'cancelled', 'groups': []}
     return {'status': solver.StatusName(status), 'groups': [labels[i] for i in core if i in labels],
-            'seconds': time.monotonic()-started, 'minimal': False}
+            'seconds': time.monotonic()-started, 'minimal': minimal and bool(core)}

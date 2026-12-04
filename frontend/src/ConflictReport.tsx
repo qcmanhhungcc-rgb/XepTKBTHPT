@@ -1,0 +1,10 @@
+import React,{useState} from 'react';
+export default function ConflictReport({report}:any){
+ const [query,Q]=useState(''),[filter,F]=useState('all'),[feedback,B]=useState('');
+ const core=report.conflict_core;
+ const items=[...(report.issues||[]).map((text:string)=>({kind:'issue',text})),...(core?.groups||[]).map((text:string)=>({kind:'core',text})),...(report.actions||[]).map((text:string)=>({kind:'action',text}))];
+ const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+ const shown=items.filter(x=>(filter==='all'||x.kind===filter)&&normalize(x.text).includes(normalize(query)));
+ const note=core?(core.status==='INFEASIBLE'?(core.groups.length?(core.minimal?'Nhóm tối giản theo phép loại từng nhóm, không nhất thiết nhỏ nhất.':'Nhóm đủ chứng minh vô nghiệm cùng các ràng buộc nền; chưa xác nhận tối giản.'):'Chưa định danh được nhóm; các ràng buộc nền có thể đã vô nghiệm.'):'Phân tích bổ sung chưa xác định được nhóm xung đột.'):'';
+ return <section className="panel"><h3>Báo cáo chẩn đoán</h3><p>{report.message}</p>{note&&<p>{note}</p>}{report.total> (report.issues||[]).length&&<p>Hiển thị {report.issues.length}/{report.total} vấn đề.</p>}<div className="toolbar"><input aria-label="Tìm trong báo cáo" placeholder="Tìm giáo viên, lớp, môn, phòng..." value={query} onChange={e=>Q(e.target.value)}/><select aria-label="Lọc báo cáo" value={filter} onChange={e=>F(e.target.value)}><option value="all">Tất cả</option><option value="issue">Kiểm tra ban đầu</option><option value="core">Nhóm xung đột CP-SAT</option><option value="action">Đề xuất xử lý</option></select><button onClick={async()=>{try{await navigator.clipboard.writeText([report.message,note,...items.map(x=>x.text)].filter(Boolean).join('\n'));B('Đã sao chép báo cáo')}catch{B('Không thể sao chép tự động. Hãy chọn văn bản để sao chép.')}}}>Sao chép báo cáo</button></div><p role="status">{feedback}</p><p>{shown.length}/{items.length} mục</p><ul>{shown.map((x,i)=><li key={i}><strong>{x.kind==='core'?'Nhóm xung đột':x.kind==='issue'?'Vấn đề':'Đề xuất'}: </strong>{x.text}</li>)}</ul></section>
+}

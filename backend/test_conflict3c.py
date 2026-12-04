@@ -16,6 +16,7 @@ class ConflictTests(unittest.TestCase):
         self.assertEqual(result['status'], 'INFEASIBLE')
         self.assertEqual(set(result['groups']), {'zero','one'})
         self.assertEqual(str(m.Proto()), before)
+        self.assertTrue(result['minimal'])
     def test_cancel(self):
         import threading
         stop=threading.Event(); stop.set()
