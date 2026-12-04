@@ -26,6 +26,8 @@ def describe(sessions):
                 max_session_load=max(map(len, sessions.values()), default=0),
                 dual_session_days=sum(n > 1 for n in day_sessions.values()),
                 daily_load=dict(sorted(days.items())),
+                session_load=[dict(day=d, session=b, periods=len(p), gaps=max(p)-min(p)+1-len(p)) for (d,b),p in sorted(sessions.items())],
+                daily_variance=round(sum((n-sum(days.values())/len(days))**2 for n in days.values())/len(days), 6) if days else None,
                 daily_range=daily_range(days.values()), daily_balance=daily_balance(days.values()),
                 sessions_over_four=sum(len(p)>4 for p in sessions.values()))
 

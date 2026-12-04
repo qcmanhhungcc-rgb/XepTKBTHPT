@@ -102,6 +102,9 @@ def evaluate(c,pid,result):
 
  from quality_dashboard import summarize
  q["dashboard"]=summarize(q,result.get("session_scope"))
+ from quality_detail4b import enrich
+ from teacher_limits import load as load_teacher_limits
+ enrich(q, load_teacher_limits(c,pid), plans, aa, counts)
  return q
 
 def install(m):
