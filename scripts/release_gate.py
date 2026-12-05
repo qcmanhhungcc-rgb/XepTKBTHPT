@@ -1,0 +1,34 @@
+"""Run every release regression; fail on skipped tests or missing suites."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def backend():
+    if os.environ.get('TKB_DB_PATH'):
+        raise SystemExit('Unset TKB_DB_PATH before release tests')
+    os.chdir(ROOT / 'backend')
+    sys.path.insert(0, str(Path.cwd()))
+    suite = unittest.defaultTestLoader.discover('.')
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    ok = result.wasSuccessful() and result.testsRun >= 283 and not result.skipped
+    if not ok:
+        print('Release blocked: failed, skipped or missing backend tests', file=sys.stderr)
+    return ok
+
+
+def frontend():
+    files = sorted((ROOT / 'frontend').glob('*.test.mjs'))
+    if len(files) < 4:
+        raise SystemExit('Missing frontend regression suites')
+    return subprocess.call(['node', '--test', *map(str, files)], cwd=ROOT / 'frontend') == 0
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2 or sys.argv[1] not in ('backend', 'frontend'):
+        raise SystemExit('Usage: release_gate.py backend|frontend')
+    raise SystemExit(0 if globals()[sys.argv[1]]() else 1)
