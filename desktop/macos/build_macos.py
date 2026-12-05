@@ -1,5 +1,6 @@
 """Build native architecture DMG on macOS, without bundling school data."""
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -32,7 +33,16 @@ def build():
         call([py,'-m','PyInstaller','--noconfirm','--onedir','--windowed','--name','hTKB','--osx-bundle-identifier','vn.xeptkb.thpt.macos.rc1','--icon',str(ROOT/'macos991/AppIcon.icns'),'--target-architecture',arch,'--collect-all','ortools','--collect-all','webview','--hidden-import','uvicorn.logging','--hidden-import','uvicorn.loops.auto','--hidden-import','uvicorn.protocols.http.auto','--hidden-import','uvicorn.protocols.websockets.auto','--hidden-import','uvicorn.lifespan.on','--add-data',str(f/'dist')+':frontend_dist','--add-data',str(b/'export82_styles.xlsx')+':.','launcher_mac.py'],b)
         payload = stage/'payload'
         payload.mkdir()
-        shutil.move(str(b/'dist/hTKB.app'), str(payload/'hTKB.app'))
+        shutil.move(str(b/'dist/hTKB.app'), str(payload/'Thời Khóa Biểu hTKB.app'))
+        app = payload/'Thời Khóa Biểu hTKB.app'
+        info = app/'Contents/Info.plist'
+        with info.open('rb') as stream:
+            metadata = plistlib.load(stream)
+        metadata.update(CFBundleName='Thời Khóa Biểu hTKB', CFBundleDisplayName='Thời Khóa Biểu hTKB')
+        with info.open('wb') as stream:
+            plistlib.dump(metadata, stream)
+        # Updating Info.plist invalidates the outer ad-hoc signature.
+        call(['codesign','--force','--sign','-',str(app)])
         (payload/'Applications').symlink_to('/Applications')
         out = ROOT/'release_macos'
         out.mkdir(exist_ok=True)

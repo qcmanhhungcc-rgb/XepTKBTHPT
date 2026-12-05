@@ -66,7 +66,7 @@ def serve(sock, base, frozen):
                             webbrowser.open(url)
                         return
             except Exception: time.sleep(.2)
-    print('THỜI KHÓA BIỂU hTKB v1.0.0:', url, '\nCSDL:', main.DB, '\nĐóng cửa sổ này để dừng phần mềm.')
+    print('Thời Khóa Biểu hTKB v1.0.0:', url, '\nCSDL:', main.DB, '\nĐóng cửa sổ này để dừng phần mềm.')
     threading.Thread(target=open_ready, daemon=True).start()
     class LocalServer(uvicorn.Server):
         async def shutdown(self, sockets=None):

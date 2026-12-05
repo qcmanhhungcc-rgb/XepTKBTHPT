@@ -1,11 +1,11 @@
 ﻿#define AppVersion "1.0.0"
 [Setup]
 AppId=XepTKBTHPTAlpha.Windows.Alpha1
-AppName=THỜI KHÓA BIỂU hTKB
+AppName=Thời Khóa Biểu hTKB
 AppVersion={#AppVersion}
-AppPublisher=THỜI KHÓA BIỂU hTKB
+AppPublisher=Thời Khóa Biểu hTKB
 DefaultDirName={localappdata}\Programs\XepTKBTHPTAlpha
-DefaultGroupName=THỜI KHÓA BIỂU hTKB
+DefaultGroupName=Thời Khóa Biểu hTKB
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -40,15 +40,15 @@ Name: desktopicon; Description: "Tạo biểu tượng trên Desktop"; GroupDesc
 [Files]
 Source: "..\..\setup_payload_alpha3\XepTKBTHPTAlpha\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{group}\THỜI KHÓA BIỂU hTKB"; Filename: "{app}\XepTKBTHPTAlpha.exe"
+Name: "{group}\Thời Khóa Biểu hTKB"; Filename: "{app}\XepTKBTHPTAlpha.exe"
 Name: "{group}\Gỡ cài đặt"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\THỜI KHÓA BIỂU hTKB"; Filename: "{app}\XepTKBTHPTAlpha.exe"; Tasks: desktopicon
+Name: "{userdesktop}\Thời Khóa Biểu hTKB"; Filename: "{app}\XepTKBTHPTAlpha.exe"; Tasks: desktopicon
 [InstallDelete]
 Type: files; Name: "{group}\Dừng TKB THPT Alpha.lnk"
 Type: files; Name: "{userdesktop}\Dừng TKB THPT Alpha.lnk"
 Type: files; Name: "{app}\DungTKB.bat"
 [Run]
-Filename: "{app}\XepTKBTHPTAlpha.exe"; Description: "Mở THỜI KHÓA BIỂU hTKB"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\XepTKBTHPTAlpha.exe"; Description: "Mở Thời Khóa Biểu hTKB"; Flags: nowait postinstall skipifsilent unchecked
 [Code]
 function StopInstalled(const Exe: String): Boolean;
 var ResultCode: Integer;
@@ -63,7 +63,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if not StopInstalled(ExpandConstant('{app}\XepTKBTHPTAlpha.exe')) then
-    Result := 'Hãy dừng THỜI KHÓA BIỂU hTKB trước khi cập nhật.';
+    Result := 'Hãy dừng Thời Khóa Biểu hTKB trước khi cập nhật.';
 end;
 function InitializeUninstall(): Boolean;
 begin

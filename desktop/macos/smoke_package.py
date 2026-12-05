@@ -52,10 +52,10 @@ def smoke():
         subprocess.run(['hdiutil','attach',str(dmg),'-readonly','-nobrowse','-mountpoint',str(mount)],check=True)
         home = root/'home'
         home.mkdir()
-        app = root/'hTKB.app'
+        app = root/'Thời Khóa Biểu hTKB.app'
         db = home/'Library/Application Support/hTKB/edu.sqlite3'
         try:
-            shutil.copytree(mount/'hTKB.app', app, symlinks=True)
+            shutil.copytree(mount/'Thời Khóa Biểu hTKB.app', app, symlinks=True)
             launch(app, home, root/'ready')
             with closing(sqlite3.connect(db)) as c:
                 c.execute('CREATE TABLE rc2_preserve(value TEXT)')
@@ -63,7 +63,7 @@ def smoke():
                 c.commit()
             before = db.read_bytes()
             shutil.rmtree(app)
-            shutil.copytree(mount/'hTKB.app', app, symlinks=True)
+            shutil.copytree(mount/'Thời Khóa Biểu hTKB.app', app, symlinks=True)
             assert db.read_bytes() == before, 'Database changed during replacement'
             launch(app, home, root/'ready')
             with closing(sqlite3.connect(db)) as c:

@@ -76,7 +76,7 @@ def run(home):
                             raise RuntimeError('Backend chưa sẵn sàng.')
                         time.sleep(.1)
                     webview.settings['ALLOW_DOWNLOADS'] = True
-                    webview.create_window('THỜI KHÓA BIỂU hTKB – '+VERSION, url, width=1360, height=850, min_size=(900,600), confirm_close=True)
+                    webview.create_window('Thời Khóa Biểu hTKB – '+VERSION, url, width=1360, height=850, min_size=(900,600), confirm_close=True)
                     webview.start(gui='cocoa', private_mode=False, storage_path=str(home/'webview-profile'))
                 finally:
                     main.cancel_solvers()
@@ -100,5 +100,5 @@ if __name__ == '__main__':
             traceback.print_exc()
             if os.environ.get('TKB_NO_BROWSER') != '1':
                 import subprocess
-                subprocess.run(['/usr/bin/osascript','-e','on run argv','-e','display alert "THỜI KHÓA BIỂU hTKB" message (item 1 of argv)','-e','end run',str(exc)], check=False)
+                subprocess.run(['/usr/bin/osascript','-e','on run argv','-e','display alert "Thời Khóa Biểu hTKB" message (item 1 of argv)','-e','end run',str(exc)], check=False)
             raise SystemExit(1)

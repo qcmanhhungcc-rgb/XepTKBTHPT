@@ -12,13 +12,13 @@ fi
 [[ -f "$CONFIG" ]] || { echo 'Hãy chạy lại với đường dẫn CSDL hiện tại làm tham số.'; exit 1; }
 DB=$(cat "$CONFIG")
 [[ "$DB" = /* && -f "$DB" ]] || { echo 'Không tìm thấy CSDL đã cấu hình'; exit 1; }
-APP="$ROOT/THỜI KHÓA BIỂU hTKB.app"
+APP="$ROOT/Thời Khóa Biểu hTKB.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 printf '%s' "$ROOT" > "$APP/Contents/Resources/project-path"
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>CFBundleExecutable</key><string>StartTKB</string><key>CFBundleIdentifier</key><string>vn.xeptkb.thpt.alpha1</string><key>CFBundleName</key><string>THỜI KHÓA BIỂU hTKB</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0.0</string><key>CFBundleVersion</key><string>1.0.0</string><key>CFBundleIconFile</key><string>AppIcon</string><key>LSUIElement</key><true/></dict></plist>
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>StartTKB</string><key>CFBundleIdentifier</key><string>vn.xeptkb.thpt.alpha1</string><key>CFBundleName</key><string>Thời Khóa Biểu hTKB</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0.0</string><key>CFBundleVersion</key><string>1.0.0</string><key>CFBundleIconFile</key><string>AppIcon</string><key>LSUIElement</key><true/></dict></plist>
 EOF
 cp "$ROOT/macos991/StartTKB" "$APP/Contents/MacOS/StartTKB"
 cp "$ROOT/macos991/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"

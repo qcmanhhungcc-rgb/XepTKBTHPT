@@ -134,3 +134,17 @@
 .ui092 .alpha2-impact-scroll { overflow:auto; }
 .ui092 .alpha2-impact-scroll table { min-width:560px; }
 }
+
+/* V1.0.0 final branding: screen chrome only, preserve timetable semantics and print. */
+@media screen {
+.ui092 { --shell-accent:#D04424; background:#f8f5f3; }
+.ui092 > aside { background:var(--shell-accent); border-right-color:#B4381D; }
+.ui092 > aside :is(button,small,.group-toggle) { color:#fff; }
+.ui092 > aside button:hover,.ui092 > aside button.active,.ui092 > aside button[aria-current=page] { background:#A63219; box-shadow:inset 3px 0 #FBECE7; }
+.ui092 > aside input { border-color:#FBECE7; }
+.ui092 > aside button:focus-visible { outline-color:#fff; }
+.ui092 > main > header strong,.ui092 .metric b { color:#B4381D; }
+.ui092 .primary { background:var(--shell-accent); border-color:var(--shell-accent); color:white; }
+.ui092 .head092 button:hover,.ui092 .head092 button[aria-pressed=true],.ui092 .quick096 button:hover { background:#FBECE7; border-color:#D04424; }
+.ui092 .step096 { background:#FBECE7; color:#A63219; }
+}

@@ -17,7 +17,7 @@ STORAGE = HOME / 'desktop-settings.json'
 def message(text):
     print(text, flush=True)
     if not HEADLESS and '--quiet' not in sys.argv:
-        ctypes.windll.user32.MessageBoxW(None, text, 'THỜI KHÓA BIỂU hTKB', 0x40)
+        ctypes.windll.user32.MessageBoxW(None, text, 'Thời Khóa Biểu hTKB', 0x40)
 
 def lock():
     f = (HOME / 'desktop.lock').open('a+b')
@@ -61,10 +61,10 @@ def run():
     guard = lock()
     if '--stop' in sys.argv:
         if guard is None:
-            message('Hãy đóng cửa sổ THỜI KHÓA BIỂU hTKB trước khi cập nhật hoặc gỡ cài đặt.'); return 2
+            message('Hãy đóng cửa sổ Thời Khóa Biểu hTKB trước khi cập nhật hoặc gỡ cài đặt.'); return 2
         guard.close(); return 0
     if guard is None:
-        message('THỜI KHÓA BIỂU hTKB đang mở. Hãy sử dụng cửa sổ hiện tại.'); return 0
+        message('Thời Khóa Biểu hTKB đang mở. Hãy sử dụng cửa sổ hiện tại.'); return 0
     from contextlib import ExitStack
     from lifecycle408 import database_owner
     from diagnostics409 import configure_events, log
@@ -125,7 +125,7 @@ def run():
             (HOME/'stop.token').write_text(token,encoding='ascii'); worker.join(); return 0
         import webview
         webview.settings['ALLOW_DOWNLOADS']=True
-        window=webview.create_window('THỜI KHÓA BIỂU hTKB – '+VERSION,url,width=1360,height=850,min_size=(900,600),confirm_close=True)
+        window=webview.create_window('Thời Khóa Biểu hTKB – '+VERSION,url,width=1360,height=850,min_size=(900,600),confirm_close=True)
         # Never invoke synchronous WebView JS from the native closing callback.
         # Persist changes while the window is alive, on the page's own event loop.
         webview.start(gui='edgechromium',private_mode=False,storage_path=str(HOME/'webview-profile'))

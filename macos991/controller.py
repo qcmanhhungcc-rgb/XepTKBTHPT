@@ -23,7 +23,7 @@ def identity():
 def matches(info): return identity_matches(info, version, db, label)
 def alert(msg):
     log(msg)
-    subprocess.run(["/usr/bin/osascript", "-e", "on run argv", "-e", 'display alert "THỜI KHÓA BIỂU hTKB" message (item 1 of argv)', "-e", "end run", msg], check=False)
+    subprocess.run(["/usr/bin/osascript", "-e", "on run argv", "-e", 'display alert "Thời Khóa Biểu hTKB" message (item 1 of argv)', "-e", "end run", msg], check=False)
 def manage():
     global db
     if len(sys.argv)>2 and sys.argv[2]=="stop":
