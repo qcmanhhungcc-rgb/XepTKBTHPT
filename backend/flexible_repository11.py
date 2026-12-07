@@ -37,10 +37,11 @@ def read_term(path, term_id):
         def rows(sql): return [dict(r) for r in c.execute(sql,(term_id,))]
         plans=rows('SELECT f.* FROM flexible_plans f JOIN plans p ON p.id=f.plan_id WHERE p.term_id=? ORDER BY f.plan_id')
         assignments=rows('SELECT f.* FROM flexible_assignments f JOIN assignments a ON a.id=f.assignment_id JOIN plans p ON p.id=a.plan_id WHERE p.term_id=? ORDER BY f.assignment_id')
+        slots=rows('SELECT * FROM slots WHERE term_id=? ORDER BY id')
         units=rows('SELECT * FROM flexible_units WHERE term_id=? ORDER BY id')
         for u in units:
             u['assignment_ids']=[r[0] for r in c.execute('SELECT assignment_id FROM flexible_unit_members WHERE unit_id=? ORDER BY assignment_id',(u['id'],))]
-        return dict(term_id=term_id,plans=plans,assignments=assignments,units=units,totals=dict(plan_periods=sum(r['actual_periods'] for r in plans),assignment_periods=sum(r['actual_periods'] for r in assignments),teacher_periods=sum(r['actual_periods'] for r in units)))
+        return dict(term_id=term_id,plans=plans,assignments=assignments,units=units,slots=slots,totals=dict(plan_periods=sum(r['actual_periods'] for r in plans),assignment_periods=sum(r['actual_periods'] for r in assignments),teacher_periods=sum(r['actual_periods'] for r in units)))
 
 def verify_legacy(v1,v2):
     with closing(connect(v1)) as a, closing(connect(v2)) as b:
