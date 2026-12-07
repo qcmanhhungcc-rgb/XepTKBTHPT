@@ -25,7 +25,7 @@ def adjacent_pairs(entries):
    for w in index.get((u,n+1),()): yield n,v,u,w
 
 
-def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=None,session_scope="both", base_run_id=None):
+def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=None,session_scope="both", base_run_id=None, feasibility_only=False):
  started=time.monotonic()
  p=c.execute('SELECT * FROM projects WHERE id=?',(pid,)).fetchone()
  if not p: raise HTTPException(404,'Không tìm thấy phương án')
@@ -215,10 +215,11 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  if base is not None:
   from reschedule507 import pin
   required=pin(model,x,units,aa,slots,base,requested_ids,requested_scope)
- model.Minimize(sum(penalties))
+ if not feasibility_only: model.Minimize(sum(penalties))
  validation=model.Validate()
  if validation: raise HTTPException(422,"Mô hình không hợp lệ: "+validation)
  solver=cp_model.CpSolver(); solver.parameters.max_time_in_seconds=seconds; solver.parameters.num_search_workers=workers
+ if feasibility_only: solver.parameters.stop_after_first_solution=True
  build_seconds=time.monotonic()-started
  model_seconds=time.monotonic()-model_started
  if job and job['stop'].is_set(): return {'status':'CANCELLED','seconds':0,'rows':[]}
@@ -241,7 +242,7 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
  search_seconds=time.monotonic()-search_started
  result={'afternoon_unit':'block3','session_scope':session_scope,'status':solver.StatusName(status),'seconds':solver.WallTime(),'rows':[], 'warnings':errors, 'optimization_profile':profile,'performance':{'build_seconds':build_seconds,'preflight_seconds':preflight_seconds,'model_seconds':model_seconds,'search_elapsed_seconds':search_seconds,'workers':workers,'variables':len({v.Index() for v in x.values()}),'candidate_positions':len(x),'model_variables':len(model.Proto().variables),'model_constraints':len(model.Proto().constraints),'hints':hint_count,'keep':keep,'stopped':bool(job and job['stop'].is_set())}, 'class_ids':sorted(selected) if selected is not None else None}
  result['performance'].update(metrics.report())
- if status==cp_model.INFEASIBLE and not (job and job['stop'].is_set()):
+ if not feasibility_only and status==cp_model.INFEASIBLE and not (job and job['stop'].is_set()):
   from diagnosis503 import explain
   report=explain('INFEASIBLE')
   try:
@@ -280,6 +281,9 @@ def solve(c,pid,seconds,class_ids=None,workers=4,hint_id=None,keep=False,job=Non
   failures=reserve946.issues(result["reserve"])
   if failures: raise HTTPException(422,"; ".join(failures[:20]))
   result['performance']['result_validation_seconds']=time.monotonic()-result_started
+  if feasibility_only:
+   result['status']='CANCELLED' if job and job['stop'].is_set() else 'FEASIBLE'
+   return result
   result['run_id']=uuid.uuid4().hex
   c.execute('CREATE TABLE IF NOT EXISTS solver_runs (id TEXT PRIMARY KEY, project_id INTEGER, created TEXT, result TEXT)')
   c.execute('INSERT INTO solver_runs VALUES (?,?,?,?)',(result['run_id'],pid,datetime.datetime.now().isoformat(),json.dumps(result,ensure_ascii=False)))

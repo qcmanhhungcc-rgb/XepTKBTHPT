@@ -15,7 +15,7 @@ def backend():
     sys.path.insert(0, str(Path.cwd()))
     suite = unittest.defaultTestLoader.discover('.')
     result = unittest.TextTestRunner(verbosity=2).run(suite)
-    ok = result.wasSuccessful() and result.testsRun >= 283 and not result.skipped
+    ok = result.wasSuccessful() and result.testsRun >= 295 and not result.skipped
     if not ok:
         print('Release blocked: failed, skipped or missing backend tests', file=sys.stderr)
     return ok

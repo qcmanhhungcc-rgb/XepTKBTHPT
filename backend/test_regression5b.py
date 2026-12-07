@@ -77,3 +77,12 @@ class SolverRegression5B(unittest.TestCase):
         aid = self.add('assignments', 'PC-MOI', plan_id=p['id'], teacher_id=teacher, periods=1)
         r = self.run_solver()
         self.assertEqual([(x['assignment_id'],x['teacher_id'],x['slot_id']) for x in r['rows']], [(aid,teacher,s['id'])])
+
+    def test_diagnostics_feasibility_only(self):
+        from diagnostics4a import analyze
+        before=self.history()
+        with main.db() as c:
+            r=analyze(c,self.pid,session_scope='morning',seconds=10,workers=1)
+        self.assertEqual(r['baseline'],'FEASIBLE',r)
+        self.assertEqual(r['tests'][0]['periods'],1)
+        self.assertEqual(self.history(),before)

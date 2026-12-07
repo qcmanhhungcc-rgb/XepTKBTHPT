@@ -16,13 +16,14 @@ def validate(c,pid,result):
     keys={'class_rules':'class_id','teacher_rules':'teacher_id','subject_rules':'subject_id','room_rules':'room_id'}
     blocked={t:{(r['target_id'],r['slot_id']) for r in c.execute('SELECT * FROM '+t+' WHERE project_id=? AND kind=?',(pid,'Cấm tiết'))} for t in keys}
     occupied={(r['class_id'],r['slot_id']) for r in c.execute('SELECT * FROM class_activities WHERE project_id=?',(pid,))}
+    names={t:{r["id"]:r["name"] for r in c.execute("SELECT id,name FROM "+t)} for t in ("classes","subjects","teachers","rooms") if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(t,)).fetchone()}
     seen=set(); counts=Counter(); errors=[]
     for row in result['rows']:
         i,sid=row['assignment_id'],row['slot_id']; a=aa.get(i); s=slots.get(sid)
         if a is None or s is None: errors.append(f'Phân công/vị trí không hợp lệ: {i}/{sid}'); continue
         if (i,sid) in seen: errors.append(f'Trùng tiết {i}/{sid}')
         seen.add((i,sid)); counts[i]+=1
-        label=f"Lớp ID {a['class_id']}, {s['name']}, phân công {i}"
+        label=f"Lớp {names.get('classes',{}).get(a['class_id'],a['class_id'])}, {names.get('subjects',{}).get(a['subject_id'],a['subject_id'])}, GV {names.get('teachers',{}).get(a['teacher_id'],a['teacher_id'])}, {s['name']}, phân công {i}"
         if any(row.get(k)!=a[k] for k in keys.values()): errors.append(label+': sai phân công')
         if s['activity']=='Không sử dụng' or a['session'] not in ('Cả hai',s['session']) or (s['activity'] and s['activity'] not in ('Linh hoạt',a['activity'])) or (a['class_id'],sid) in occupied: errors.append(label+': vị trí không phù hợp')
         for t,k in keys.items():

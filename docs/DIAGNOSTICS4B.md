@@ -1,0 +1,6 @@
+# Diagnostics 4B API
+
+Fresh scheduling only. POST `/api/diagnostics/jobs/{pid}` accepts `class_ids` (null or nonempty integer list), `session_scope` (morning/afternoon/both), `seconds` (1–300 per solve), `workers` (1–16, limited by CPU), `budget` (1–120 trials). Returns `id`.
+GET `/api/diagnostics/jobs/status/{id}` returns phase, completed, budget, elapsed seconds, last test/status and stopping. POST `/api/diagnostics/jobs/stop/{id}` requests cooperative cancellation. GET `/api/diagnostics/jobs/result/{id}` returns report, phase and stale flag; 409 until report exists. Unknown ID: 404. Phase done means analysis returned, not necessarily a complete or feasible report: inspect report.state and baseline.
+
+Shares ActivityGate with Solver and restore/reset. Shutdown signals both managers. No live writes by diagnostics engine. SQLite data_version on the same connection detects commits during analysis; stale reports must not be treated as current. Changes after completion are not tracked; rerun before acting if data changed. Results are in memory, last five jobs, lost on restart. Stop is cooperative, not a hard wall-clock deadline. No automatic rule changes. UI integration deferred to 4C.

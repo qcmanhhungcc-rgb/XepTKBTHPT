@@ -15,7 +15,10 @@ def load(c, pid, rid, ids, scope):
     if base.get('class_ids') is not None or base.get('session_scope','both') != 'both' or base.get('status') not in ('OPTIMAL','FEASIBLE') or base.get('afternoon_unit') != 'block3':
         raise HTTPException(422, 'Cần TKB gốc toàn trường, cả hai buổi, hợp lệ')
     from result_guard943 import validate
-    validate(c,pid,base)
+    try:
+        validate(c,pid,base)
+    except HTTPException as exc:
+        raise HTTPException(422, "TKB gốc không tương thích với dữ liệu hiện tại; chưa chạy Solver. Hãy chọn TKB gốc hợp lệ hoặc xếp mới theo phạm vi. Chi tiết: " + str(exc.detail)) from exc
     if ids is not None and not set(ids) <= {r['class_id'] for r in base['rows']}:
         raise HTTPException(422, 'Lớp được chọn không có trong TKB gốc')
     return base

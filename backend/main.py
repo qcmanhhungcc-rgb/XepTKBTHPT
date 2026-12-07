@@ -287,6 +287,8 @@ import backup97
 backup97.install(sys.modules[__name__])
 import solver60
 solver60.install(sys.modules[__name__])
+import diagnostics4b
+diagnostics4b.install(sys.modules[__name__])
 import teaching_import
 teaching_import.install(sys.modules[__name__])
 import bulk_fixed
