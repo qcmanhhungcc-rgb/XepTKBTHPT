@@ -1,4 +1,5 @@
 """Build native architecture DMG on macOS, without bundling school data."""
+import argparse
 import platform
 import plistlib
 import shutil
@@ -11,12 +12,14 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = (ROOT/'VERSION').read_text().strip()
 
 
-def build():
+def build(expected_arch=None):
     if sys.platform != 'darwin':
         raise SystemExit('Build on macOS.')
     arch = platform.machine()
     if arch not in ('arm64', 'x86_64'):
         raise SystemExit('Unsupported architecture.')
+    if expected_arch and arch != expected_arch:
+        raise SystemExit(f'Expected {expected_arch}, got {arch}')
     with tempfile.TemporaryDirectory(prefix='htkb_mac_') as tmp:
         stage = Path(tmp)
         for name in ('backend','frontend'):
@@ -43,6 +46,9 @@ def build():
             plistlib.dump(metadata, stream)
         # Updating Info.plist invalidates the outer ad-hoc signature.
         call(['codesign','--force','--sign','-',str(app)])
+        from verify_arch import verify_bundle
+        verify_bundle(app, arch)
+        call(['codesign','--verify','--deep','--strict',str(app)])
         (payload/'Applications').symlink_to('/Applications')
         out = ROOT/'release_macos'
         out.mkdir(exist_ok=True)
@@ -53,4 +59,6 @@ def build():
 
 
 if __name__ == '__main__':
-    build()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--arch', choices=('arm64', 'x86_64'))
+    build(parser.parse_args().arch)

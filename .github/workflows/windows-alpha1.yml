@@ -143,7 +143,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, ubuntu-24.04]
+        include:
+          - os: macos-15-intel
+            arch: x86_64
+            label: Intel
+          - os: macos-15
+            arch: arm64
+            label: AppleSilicon
+          - os: ubuntu-24.04
+            arch: x86_64
+            label: Linux
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -167,18 +176,18 @@ jobs:
           npm ci
           npm run build
       - name: Build standalone macOS DMG
-        if: matrix.os == 'macos-15-intel'
-        run: python desktop/macos/build_macos.py
+        if: runner.os == 'macOS'
+        run: python desktop/macos/build_macos.py --arch ${{ matrix.arch }}
       - name: Smoke test macOS DMG
-        if: matrix.os == 'macos-15-intel'
-        run: python desktop/macos/smoke_package.py
+        if: runner.os == 'macOS'
+        run: python desktop/macos/smoke_package.py --arch ${{ matrix.arch }}
       - name: Generate macOS checksum
-        if: matrix.os == 'macos-15-intel'
-        run: python scripts/release_checksums.py release_macos/hTKB-1.0.0-macOS-Intel.dmg
+        if: runner.os == 'macOS'
+        run: python scripts/release_checksums.py release_macos/hTKB-1.0.0-macOS-${{ matrix.label }}.dmg
       - uses: actions/upload-artifact@v5
-        if: matrix.os == 'macos-15-intel'
+        if: runner.os == 'macOS'
         with:
-          name: hTKB-1.0.0-macOS-Intel
+          name: hTKB-1.0.0-macOS-${{ matrix.label }}
           path: |
             release_macos/*.dmg
             release_macos/*.sha256

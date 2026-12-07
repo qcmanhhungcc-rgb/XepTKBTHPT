@@ -1,4 +1,6 @@
 """Exercise install, replacement, restart and removal with isolated test data."""
+import argparse
+import platform
 import json
 import os
 import shutil
@@ -43,8 +45,12 @@ def launch(app, home, ready):
             p.kill(); p.wait()
 
 
-def smoke():
-    dmg, = (ROOT/'release_macos').glob('*.dmg')
+def smoke(expected_arch=None):
+    arch = expected_arch or platform.machine()
+    if platform.machine() != arch:
+        raise RuntimeError('Smoke test must run on matching architecture')
+    label = {'arm64': 'AppleSilicon', 'x86_64': 'Intel'}[arch]
+    dmg = ROOT/'release_macos'/f"hTKB-{(ROOT/'VERSION').read_text().strip()}-macOS-{label}.dmg"
     with tempfile.TemporaryDirectory(prefix='htkb-smoke-') as tmp:
         root = Path(tmp)
         mount = root/'mount'
@@ -56,6 +62,9 @@ def smoke():
         db = home/'Library/Application Support/hTKB/edu.sqlite3'
         try:
             shutil.copytree(mount/'Thời Khóa Biểu hTKB.app', app, symlinks=True)
+            from verify_arch import verify_bundle
+            verify_bundle(app, arch)
+            subprocess.run(['codesign','--verify','--deep','--strict',str(app)], check=True)
             launch(app, home, root/'ready')
             with closing(sqlite3.connect(db)) as c:
                 c.execute('CREATE TABLE rc2_preserve(value TEXT)')
@@ -80,4 +89,6 @@ def smoke():
 
 
 if __name__ == '__main__':
-    smoke()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--arch', choices=('arm64', 'x86_64'))
+    smoke(parser.parse_args().arch)
