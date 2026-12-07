@@ -20,7 +20,7 @@ def classify(rules):
     return supported,pending
 
 
-def add_advanced(model, variables, data, adapted, rules):
+def add_advanced(model, variables, data, adapted, rules, *, morning_policy=True):
     supported,pending=classify(rules)
     if pending: raise ValueError('Unsupported hard rules: '+str([(r['source'],r.get('rule')) for r in pending]))
     slots={s['id']:s for s in data['slots']}
@@ -29,7 +29,7 @@ def add_advanced(model, variables, data, adapted, rules):
     resources=defaultdict(list); subject=defaultdict(list); eligible=set()
     aa={a['assignment_id']:a for a in data['assignments']}; pp={p['plan_id']:p for p in data['plans']}
     for u in data['units']:
-        if u['block_length']!=1 and u['session']!='Chiều':
+        if morning_policy and u['block_length']!=1 and u['session']!='Chiều':
             raise ValueError('Flexible morning blocks require an explicit pair policy')
         for aid in u['assignment_ids']:
             p=pp[aa[aid]['plan_id']]
@@ -73,6 +73,7 @@ def add_advanced(model, variables, data, adapted, rules):
         upper('max_sessions',sum(ons)); upper('max_gap_week',sum(gaps))
         for entries in days.values(): upper('max_day',sum(n for _,n in entries))
         upper('max_days',sum(active([a for a,_ in entries]) for entries in days.values()))
+    if not morning_policy: return
     pairs=defaultdict(list)
     for cl,sub in eligible | {(cl,sub) for cl,sub,_ in subject}:
         for (day,session),pos in groups.items():
