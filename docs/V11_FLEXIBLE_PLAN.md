@@ -1,0 +1,4 @@
+# Alpha.2 Step 4 — Flexible Teaching Plan
+Read-only plan projection and draft validation on a V2 snapshot. Quantities are actual periods. Existing plan IDs only; no create/delete or database writes. Draft JSON is a list of objects with plan_id and optional actual_periods, block_length, activity, session. Changed drafts use flexible placement; unchanged migrated afternoon plans retain C123. Every changed plan requires assignment review, even if its quantity is unchanged. Capacity is per plan, not aggregate class or solver feasibility. Missing/excess are against existing assignments, not a proposed assignment redistribution. Mixed block lengths within one plan, shared group updates, API/UI and persistence are deferred. Never open V2 in the legacy app.
+
+CLI: `python backend/flexible_plan11.py DATABASE TERM [--draft FILE]`.

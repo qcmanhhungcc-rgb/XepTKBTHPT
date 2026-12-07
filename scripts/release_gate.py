@@ -17,12 +17,12 @@ def backend():
                 'test_database_compat11.py', 'test_solver_integration11.py',
                 'test_flexible_regression11.py', 'test_architecture_final11.py',
                 'test_database_schema_v2.py', 'test_flexible_repository11.py',
-                'test_flexible_timeframe11.py')
+                'test_flexible_timeframe11.py', 'test_flexible_plan11.py')
     if any(not Path(name).is_file() for name in required):
         raise SystemExit('Missing Flexible regression suite')
     suite = unittest.defaultTestLoader.discover('.')
     result = unittest.TextTestRunner(verbosity=2).run(suite)
-    ok = result.wasSuccessful() and result.testsRun >= 379 and not result.skipped
+    ok = result.wasSuccessful() and result.testsRun >= 388 and not result.skipped
     if not ok:
         print('Release blocked: failed, skipped or missing backend tests', file=sys.stderr)
     return ok
