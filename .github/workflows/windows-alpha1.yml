@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - develop-v1
+      - develop-flexible
   workflow_dispatch:
 permissions:
   contents: read
