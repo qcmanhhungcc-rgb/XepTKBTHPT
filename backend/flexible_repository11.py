@@ -31,17 +31,20 @@ def read_term(path, term_id):
     with closing(connect(path)) as c:
         c.execute('BEGIN')
         validate(c)
-        if not c.execute('SELECT id FROM terms WHERE id=?',(term_id,)).fetchone():
-            raise ValueError('Unknown term')
-        c.row_factory=sqlite3.Row
-        def rows(sql): return [dict(r) for r in c.execute(sql,(term_id,))]
-        plans=rows('SELECT f.*,p.term_id,p.class_id,p.subject_id,p.activity,p.session FROM flexible_plans f JOIN plans p ON p.id=f.plan_id WHERE p.term_id=? ORDER BY f.plan_id')
-        assignments=rows('SELECT f.*,a.plan_id,a.teacher_id,a.room_id FROM flexible_assignments f JOIN assignments a ON a.id=f.assignment_id JOIN plans p ON p.id=a.plan_id WHERE p.term_id=? ORDER BY f.assignment_id')
-        slots=rows('SELECT * FROM slots WHERE term_id=? ORDER BY id')
-        units=rows('SELECT * FROM flexible_units WHERE term_id=? ORDER BY id')
-        for u in units:
-            u['assignment_ids']=[r[0] for r in c.execute('SELECT assignment_id FROM flexible_unit_members WHERE unit_id=? ORDER BY assignment_id',(u['id'],))]
-        return dict(term_id=term_id,plans=plans,assignments=assignments,units=units,slots=slots,totals=dict(plan_periods=sum(r['actual_periods'] for r in plans),assignment_periods=sum(r['actual_periods'] for r in assignments),teacher_periods=sum(r['actual_periods'] for r in units)))
+        return term_snapshot(c, term_id)
+
+def term_snapshot(c, term_id):
+    if not c.execute('SELECT id FROM terms WHERE id=?',(term_id,)).fetchone():
+        raise ValueError('Unknown term')
+    c.row_factory=sqlite3.Row
+    def rows(sql): return [dict(r) for r in c.execute(sql,(term_id,))]
+    plans=rows('SELECT f.*,p.term_id,p.class_id,p.subject_id,p.activity,p.session FROM flexible_plans f JOIN plans p ON p.id=f.plan_id WHERE p.term_id=? ORDER BY f.plan_id')
+    assignments=rows('SELECT f.*,a.plan_id,a.teacher_id,a.room_id FROM flexible_assignments f JOIN assignments a ON a.id=f.assignment_id JOIN plans p ON p.id=a.plan_id WHERE p.term_id=? ORDER BY f.assignment_id')
+    slots=rows('SELECT * FROM slots WHERE term_id=? ORDER BY id')
+    units=rows('SELECT * FROM flexible_units WHERE term_id=? ORDER BY id')
+    for u in units:
+        u['assignment_ids']=[r[0] for r in c.execute('SELECT assignment_id FROM flexible_unit_members WHERE unit_id=? ORDER BY assignment_id',(u['id'],))]
+    return dict(term_id=term_id,plans=plans,assignments=assignments,units=units,slots=slots,totals=dict(plan_periods=sum(r['actual_periods'] for r in plans),assignment_periods=sum(r['actual_periods'] for r in assignments),teacher_periods=sum(r['actual_periods'] for r in units)))
 
 def verify_legacy(v1,v2):
     with closing(connect(v1)) as a, closing(connect(v2)) as b:

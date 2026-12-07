@@ -1,0 +1,4 @@
+# Alpha.3 Step 3B
+Experimental full-term project model. Read constraints and V2 data in one read-only transaction. Bans and class activities filter every slot in each block. Fixed assignment slots require exactly one selected candidate covering the slot (including shared and remainder units); mandatory target slots require at least one, including subject targets. Empty obligations make the model infeasible. Capacity diagnostics are necessary conditions only, not a feasibility proof. Advanced limits, double-period policies and soft rules remain pending; solver_ready is always false. No production integration or persistence.
+
+Run from backend: `python -m flexible_hard_integration11 DATABASE PROJECT_ID`. Exit 2 indicates precheck shortage or missing obligation; invalid input raises an error. Model API: `model_for_project(path, project_id)` returns report, CP-SAT model, candidate variables. Do not use this partial model to publish timetables.
