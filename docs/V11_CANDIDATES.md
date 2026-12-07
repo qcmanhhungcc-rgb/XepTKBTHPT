@@ -1,0 +1,2 @@
+# Alpha.3 Step 2
+Cache structural blocks per timeframe compilation by activity, session, length and legacy policy. Resource filtering remains unchanged; no candidate pruning beyond existing restrictions. Report maximum disjoint block capacity per unit after filtering using earliest-finish interval scheduling independently per day/session. This is not global feasibility. No production solver or database changes. Compare unrestricted candidate count against Step 1 (12264 on the same school snapshot). No measured speedup is claimed.

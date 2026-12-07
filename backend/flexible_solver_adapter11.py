@@ -1,5 +1,7 @@
 """Read-only bridge from V2 repository to experimental structural CP-SAT model."""
 from flexible_repository11 import read_term
+from flexible_candidates11 import capacities
+from timeframe_engine11 import Timeframe
 from flexible_final11 import compile_draft
 from solver_integration11 import compile_preview, build_model
 
@@ -23,7 +25,8 @@ def adapt(data, *, blocked=(), occupied=()):
                   teacher_periods=sum(u['periods'] for u in units))
     if totals != data['totals'] or totals != {k:report['totals'][k] for k in totals}:
         raise ValueError('Period accounting mismatch')
-    return dict(counts=counts,candidates=candidates,unit_ids=tuple(u['id'] for u in data['units']),totals=totals)
+    capacity = capacities(Timeframe(data['term_id'], data['slots']), counts, candidates)
+    return dict(capacity=capacity,counts=counts,candidates=candidates,unit_ids=tuple(u['id'] for u in data['units']),totals=totals)
 
 
 def load(path,term_id,**kwargs):
@@ -43,4 +46,5 @@ if __name__=='__main__':
     r=load(a.database,a.term); n=Counter(c.unit for c in r['candidates'])
     print(json.dumps(dict(persisted=False,totals=r['totals'],units=len(r['counts']),
                           required_blocks=sum(r['counts']),candidates=len(r['candidates']),
+                          insufficient_disjoint_capacity=[uid for i,uid in enumerate(r['unit_ids']) if r['capacity'][i]<r['counts'][i]],
                           insufficient_candidates=[uid for i,uid in enumerate(r['unit_ids']) if n[i]<r['counts'][i]]),indent=2))

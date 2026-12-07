@@ -3,6 +3,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from timeframe_engine11 import Timeframe
 from teaching_unit_engine11 import TeachingUnit
+from flexible_candidates11 import BlockCache
 
 @dataclass(frozen=True)
 class Candidate:
@@ -18,6 +19,7 @@ def compile_preview(report, *, blocked=(), occupied=()):
     if report.get('format') != 'legacy-preview-v1' or report.get('ready') is not True or report.get('errors'):
         raise ValueError('Compatibility preview is not ready')
     tf = Timeframe(report['term_id'], report['slots'])
+    cache = BlockCache(tf)
     plans = {p['id']:p for p in report['plans']}
     assignments = {a['id']:a for a in report['assignments']}
     if len(plans)!=len(report['plans']) or len(assignments)!=len(report['assignments']):
@@ -40,7 +42,7 @@ def compile_preview(report, *, blocked=(), occupied=()):
                 if target is not None: targets.add((kind,target))
         if len(signatures)!=1 or next(iter(signatures))[0] is None:
             raise ValueError('Incompatible teaching resources')
-        for block in u.candidates(tf):
+        for block in cache.blocks(u):
             if any((k,t,s) in blocked for k,t in targets for s in block) or any((cl,s) in occupied for cl in classes for s in block):
                 continue
             candidates.append(Candidate(i,block,tuple(sorted((k,t,s) for k,t in targets if k!='subject' for s in block))))
