@@ -13,9 +13,14 @@ def backend():
         raise SystemExit('Unset TKB_DB_PATH before release tests')
     os.chdir(ROOT / 'backend')
     sys.path.insert(0, str(Path.cwd()))
+    required = ('test_timeframe_engine11.py', 'test_teaching_unit_engine11.py',
+                'test_database_compat11.py', 'test_solver_integration11.py',
+                'test_flexible_regression11.py', 'test_architecture_final11.py')
+    if any(not Path(name).is_file() for name in required):
+        raise SystemExit('Missing Flexible regression suite')
     suite = unittest.defaultTestLoader.discover('.')
     result = unittest.TextTestRunner(verbosity=2).run(suite)
-    ok = result.wasSuccessful() and result.testsRun >= 295 and not result.skipped
+    ok = result.wasSuccessful() and result.testsRun >= 356 and not result.skipped
     if not ok:
         print('Release blocked: failed, skipped or missing backend tests', file=sys.stderr)
     return ok
