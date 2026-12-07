@@ -36,7 +36,7 @@ def read_term(path, term_id):
         c.row_factory=sqlite3.Row
         def rows(sql): return [dict(r) for r in c.execute(sql,(term_id,))]
         plans=rows('SELECT f.*,p.term_id,p.class_id,p.subject_id,p.activity,p.session FROM flexible_plans f JOIN plans p ON p.id=f.plan_id WHERE p.term_id=? ORDER BY f.plan_id')
-        assignments=rows('SELECT f.*,a.plan_id,a.teacher_id FROM flexible_assignments f JOIN assignments a ON a.id=f.assignment_id JOIN plans p ON p.id=a.plan_id WHERE p.term_id=? ORDER BY f.assignment_id')
+        assignments=rows('SELECT f.*,a.plan_id,a.teacher_id,a.room_id FROM flexible_assignments f JOIN assignments a ON a.id=f.assignment_id JOIN plans p ON p.id=a.plan_id WHERE p.term_id=? ORDER BY f.assignment_id')
         slots=rows('SELECT * FROM slots WHERE term_id=? ORDER BY id')
         units=rows('SELECT * FROM flexible_units WHERE term_id=? ORDER BY id')
         for u in units:
