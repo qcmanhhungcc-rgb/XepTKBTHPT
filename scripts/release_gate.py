@@ -17,12 +17,12 @@ def backend():
                 'test_database_compat11.py', 'test_solver_integration11.py',
                 'test_flexible_regression11.py', 'test_architecture_final11.py',
                 'test_database_schema_v2.py', 'test_flexible_repository11.py',
-                'test_flexible_timeframe11.py', 'test_flexible_plan11.py', 'test_flexible_assignment11.py', 'test_flexible_groups11.py', 'test_flexible_validation11.py', 'test_flexible_final11.py', 'test_flexible_solver_adapter11.py', 'test_flexible_candidates11.py', 'test_flexible_hard_constraints11.py', 'test_flexible_hard_integration11.py', 'test_flexible_advanced_hard11.py', 'test_flexible_advanced_diagnostics11.py', 'test_flexible_teacher_conflict11.py', 'test_flexible_preflight11.py', 'test_flexible_resolution11.py', 'test_flexible_hard_audit11.py', 'test_flexible_basic_limits11.py', 'test_flexible_class_subject11.py', 'test_flexible_reserve_pairs11.py', 'test_flexible_certification11.py')
+                'test_flexible_timeframe11.py', 'test_flexible_plan11.py', 'test_flexible_assignment11.py', 'test_flexible_groups11.py', 'test_flexible_validation11.py', 'test_flexible_final11.py', 'test_flexible_solver_adapter11.py', 'test_flexible_candidates11.py', 'test_flexible_hard_constraints11.py', 'test_flexible_hard_integration11.py', 'test_flexible_advanced_hard11.py', 'test_flexible_advanced_diagnostics11.py', 'test_flexible_teacher_conflict11.py', 'test_flexible_preflight11.py', 'test_flexible_resolution11.py', 'test_flexible_hard_audit11.py', 'test_flexible_basic_limits11.py', 'test_flexible_class_subject11.py', 'test_flexible_reserve_pairs11.py', 'test_flexible_certification11.py', 'test_flexible_soft_audit11.py', 'test_flexible_teacher_soft11.py', 'test_flexible_class_subject_soft11.py', 'test_flexible_objective11.py', 'test_flexible_objective_control11.py', 'test_flexible_objective_verify11.py', 'test_flexible_objective_acceptance11.py')
     if any(not Path(name).is_file() for name in required):
         raise SystemExit('Missing Flexible regression suite')
     suite = unittest.defaultTestLoader.discover('.')
     result = unittest.TextTestRunner(verbosity=2).run(suite)
-    ok = result.wasSuccessful() and result.testsRun >= 536 and not result.skipped
+    ok = result.wasSuccessful() and result.testsRun >= 562 and not result.skipped
     if not ok:
         print('Release blocked: failed, skipped or missing backend tests', file=sys.stderr)
     return ok
