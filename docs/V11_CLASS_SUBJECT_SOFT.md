@@ -1,0 +1,2 @@
+# Step 4C
+Class and subject soft expressions follow Legacy formulas. Subject terms expand per class/subject, including shared teaching. Class occupancy includes activities. Subject spread is signed. Preview combines teacher and class/subject expressions on the same feasible selection, without installing an objective or persisting. Position and reserve remain pending Step 4D. Compatibility and solver readiness are not certified.

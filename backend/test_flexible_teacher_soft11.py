@@ -22,4 +22,4 @@ class TeacherSoftTests(unittest.TestCase):
         out=add_teacher_soft(m,vs,dict(term_id=1,slots=slots),dict(candidates=cs),dict(audit_valid=True,term_id=1,terms=terms))
         self.assertEqual(m.Validate(),''); s=cp_model.CpSolver(); self.assertEqual(s.Solve(m),cp_model.OPTIMAL)
         self.assertEqual({t['rule']:s.Value(e) for t,e in out},expected)
-        self.assertFalse(m.Proto().HasField('objective'))
+        self.assertFalse(m.has_objective())
