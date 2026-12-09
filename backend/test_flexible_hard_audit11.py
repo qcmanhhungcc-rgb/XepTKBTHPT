@@ -11,7 +11,7 @@ class AuditTests(unittest.TestCase):
     def test_position(self):
         self.assertEqual(self.report([dict(stage='3B',source='fixed_lessons')])['position_classified'],1)
     def test_unsupported(self):
-        r=self.report([dict(stage='3C',source='class_limits',rule='max_day')]*2); self.assertEqual(r['unsupported_types'][0]['count'],2); self.assertFalse(r['solver_ready'])
+        r=self.report([dict(stage='3C',source='reserve_rules',rule='max_day')]*2); self.assertEqual(r['unsupported_types'][0]['count'],2); self.assertFalse(r['solver_ready'])
     def test_invalid(self):
         self.assertIn('invalid_inventory',self.report(valid=False)['compatibility_gaps'])
     def test_precheck(self):

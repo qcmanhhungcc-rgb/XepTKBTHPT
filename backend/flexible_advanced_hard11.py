@@ -8,6 +8,7 @@ from flexible_repository11 import connect, validate, term_snapshot
 from flexible_hard_constraints11 import inventory
 from flexible_hard_integration11 import compile_hard
 from solver_integration11 import build_model
+from flexible_class_subject11 import CLASS_LIMITS, SUBJECT_LIMITS, add_class_subject
 
 
 BASIC_LIMITS = ("Tối đa tiết mỗi ngày", "Tối đa tiết mỗi buổi")
@@ -35,7 +36,7 @@ def classify(rules):
     supported, pending = [], []
     for r in rules['hard']:
         if r['stage'] == '3B': continue
-        if (r['source']=='teacher_limits' and r['rule'] in ('max_session','max_day','min_session','max_run','max_sessions','max_days','max_gap_session','max_gap_week','avoid_overload')) or (r['source'] in ('teacher_rules','class_rules','subject_rules','room_rules') and r.get('rule') in BASIC_LIMITS) or r['source']=='double_period_rules':
+        if (r['source']=='teacher_limits' and r['rule'] in ('max_session','max_day','min_session','max_run','max_sessions','max_days','max_gap_session','max_gap_week','avoid_overload')) or (r['source'] in ('teacher_rules','class_rules','subject_rules','room_rules') and r.get('rule') in BASIC_LIMITS) or r['source']=='double_period_rules' or (r['source']=='class_limits' and r.get('rule') in CLASS_LIMITS) or (r['source']=='subject_limits' and r.get('rule') in SUBJECT_LIMITS):
             supported.append(r)
         else: pending.append(r)
     return supported,pending
@@ -67,6 +68,7 @@ def add_advanced(model, variables, data, adapted, rules, *, morning_policy=True)
     configs=defaultdict(dict); doubles={}
     for r in supported:
         if r['source']=='teacher_limits': configs[r['target_id']][r['rule']]=r['config']['value']
+        elif r['source'] in ('class_limits','subject_limits'): continue
         elif r['source'] != 'double_period_rules':
             for indices in basic_buckets(data, adapted['candidates'], r).values():
                 model.Add(sum(variables[i] for i in indices) <= r['value'])
@@ -98,6 +100,7 @@ def add_advanced(model, variables, data, adapted, rules, *, morning_policy=True)
         upper('max_sessions',sum(ons)); upper('max_gap_week',sum(gaps))
         for entries in days.values(): upper('max_day',sum(n for _,n in entries))
         upper('max_days',sum(active([a for a,_ in entries]) for entries in days.values()))
+    add_class_subject(model, variables, data, adapted, rules['hard'])
     if not morning_policy: return
     pairs=defaultdict(list)
     for cl,sub in eligible | {(cl,sub) for cl,sub,_ in subject}:

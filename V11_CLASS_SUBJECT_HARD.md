@@ -1,0 +1,2 @@
+# Final C
+Class and subject hard limits are compiled into the diagnostic model. Class occupancy includes fixed class activities; subject limits are per class and subject, with actual period counts. Empty sessions do not trigger minimum session load. Day distance is linear within the week. Soft rules, reserve rules, legacy pair parity and independent validation remain outside certification. No database writes or production integration. Existing preflight and audit commands remain applicable.
