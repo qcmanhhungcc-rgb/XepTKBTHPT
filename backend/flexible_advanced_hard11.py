@@ -10,11 +10,32 @@ from flexible_hard_integration11 import compile_hard
 from solver_integration11 import build_model
 
 
+BASIC_LIMITS = ("Tối đa tiết mỗi ngày", "Tối đa tiết mỗi buổi")
+
+def basic_buckets(data, candidates, rule):
+    """Candidate indices per actual period; shared subject counted once."""
+    slots = {s["id"]: s for s in data["slots"]}
+    aa = {a["assignment_id"]: a for a in data["assignments"]}
+    pp = {p["plan_id"]: p for p in data["plans"]}
+    buckets = defaultdict(list)
+    kind, target = rule["kind"], rule["target_id"]
+    for i, c in enumerate(candidates):
+        if kind == "subject":
+            matches = any(pp[aa[a]["plan_id"]]["subject_id"] == target for a in data["units"][c.unit]["assignment_ids"])
+            ids = c.slots if matches else ()
+        else:
+            ids = {sid for k,t,sid in c.resources if k == kind and t == target}
+        for sid in ids:
+            s = slots[sid]
+            key = (s["day"], s["session"] if rule["rule"] == BASIC_LIMITS[1] else "")
+            buckets[key].append(i)
+    return dict(buckets)
+
 def classify(rules):
     supported, pending = [], []
     for r in rules['hard']:
         if r['stage'] == '3B': continue
-        if (r['source']=='teacher_limits' and r['rule'] in ('max_session','max_day','min_session','max_run','max_sessions','max_days','max_gap_session','max_gap_week')) or r['source']=='double_period_rules':
+        if (r['source']=='teacher_limits' and r['rule'] in ('max_session','max_day','min_session','max_run','max_sessions','max_days','max_gap_session','max_gap_week','avoid_overload')) or (r['source'] in ('teacher_rules','class_rules','subject_rules','room_rules') and r.get('rule') in BASIC_LIMITS) or r['source']=='double_period_rules':
             supported.append(r)
         else: pending.append(r)
     return supported,pending
@@ -46,6 +67,9 @@ def add_advanced(model, variables, data, adapted, rules, *, morning_policy=True)
     configs=defaultdict(dict); doubles={}
     for r in supported:
         if r['source']=='teacher_limits': configs[r['target_id']][r['rule']]=r['config']['value']
+        elif r['source'] != 'double_period_rules':
+            for indices in basic_buckets(data, adapted['candidates'], r).values():
+                model.Add(sum(variables[i] for i in indices) <= r['value'])
         else:
             o=r['original']; sid=o['subject_id']
             if sid in doubles: raise ValueError('Duplicate double rule')
@@ -60,6 +84,7 @@ def add_advanced(model, variables, data, adapted, rules, *, morning_policy=True)
                 v=model.NewBoolVar('teach'); model.Add(v==sum(resources[tid,pos.get(n)])); vs.append(v)
             on=active(vs); ons.append(on); days[day].append((on,sum(vs)))
             upper('max_session',sum(vs))
+            upper('avoid_overload',sum(vs))
             if 'min_session' in cfg: model.Add(sum(vs)>=cfg['min_session']*on)
             if 'max_run' in cfg:
                 n=cfg['max_run']+1
