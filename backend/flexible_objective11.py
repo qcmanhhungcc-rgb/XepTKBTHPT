@@ -1,7 +1,7 @@
 """Read-only experimental weighted optimization; never publishes a timetable."""
 from collections import defaultdict
 from flexible_objective_verify11 import score
-from flexible_objective_control11 import solve_controlled, summarize, position_score
+from flexible_objective_control11 import solve_controlled, summarize, position_score, validate_seconds, validate_objective_bound
 from flexible_teacher_soft11 import add_teacher_soft
 from flexible_class_subject_soft11 import add_class_subject_soft
 from flexible_reserve_pairs11 import member_index
@@ -59,6 +59,7 @@ def add_objective(model, variables, data, adapted, audit, rules):
             terms.append((t,sum(parts)))
         else: raise ValueError('Unsupported objective source: '+src)
     if terms: model.minimize(sum(t['coefficient']*e for t,e in terms))
+    if terms: validate_objective_bound(model)
     error = model.validate()
     if error: raise ValueError(error)
     return terms
@@ -75,7 +76,8 @@ def run(path, project, seconds=30, policy='legacy', cancel=None):
     from flexible_soft_audit11 import audit
     from flexible_certification11 import validate_selection
     from solver_integration11 import build_model
-    if not 0<seconds<=120 or policy not in ('legacy','flexible'): raise ValueError('Invalid optimization arguments')
+    validate_seconds(seconds)
+    if policy not in ('legacy','flexible'): raise ValueError('Invalid optimization arguments')
     with closing(connect(path)) as c:
         c.execute('BEGIN'); validate(c); c.row_factory=sqlite3.Row
         rules=inventory(c,project); data=term_snapshot(c,rules['term_id'])

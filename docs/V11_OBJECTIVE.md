@@ -5,3 +5,6 @@ The engine compiles hard constraints before adding weighted soft terms. It retai
 
 ## Acceptance scope
 The Python `run` function accepts an optional cancellation Event. The watcher requests CP-SAT stop; pre-cancellation returns UNKNOWN. The CLI exposes a search budget (0 < seconds <= 120), not a whole-process deadline. A feasible result is returned only after hard certification and per-term independent scoring agree with the solver objective. `persisted` and `solver_ready` remain false. The CLI does not expose an interactive cancellation control. Runtime cancellation, aggregate overflow and real-school benchmarking require separate acceptance evidence.
+
+## Step 4E.1 runtime safety
+The objective uses a conservative absolute domain bound of 2^53-1 to permit exact integer comparison with the solver double result. This can reject models whose actual attainable objective is smaller. Cancellation is reported for UNKNOWN/FEASIBLE when the watcher issued a stop request; a proven OPTIMAL or INFEASIBLE result takes precedence. UNKNOWN alone does not prove timeout. Watcher delivery is tested with a controlled solver double; native mid-search cancellation and real-school benchmarking still require acceptance evidence.
